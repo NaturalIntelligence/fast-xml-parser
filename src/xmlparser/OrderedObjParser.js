@@ -413,6 +413,9 @@ const parseXml = function (xmlData) {
       } else if (c1 === 33
         && xmlData.charCodeAt(i + 2) === 91) { // '!['
         const closeIndex = findClosingIndex(xmlData, "]]>", i, "CDATA is not closed.") - 2;
+        // the content offset below assumes the full 9 char '<![CDATA[' opener, and
+        // '<![' can't start anything else in content, so reject a partial opener
+        if (!xmlData.startsWith("CDATA[", i + 3)) throw new Error("Invalid CDATA section.");
         const tagExp = xmlData.substring(i + 9, closeIndex);
 
         textData = this.saveTextToParentTag(textData, currentNode, this.readonlyMatcher);
@@ -831,6 +834,9 @@ function readStopNodeData(xmlData, tagName, i) {
         i = closeIndex;
       } else if (c1 === 33
         && xmlData.charCodeAt(i + 2) === 91) { // '!['
+        // only a real CDATA section may hide a closing tag, so a partial opener
+        // is read as data and the scan keeps looking for the closing tag
+        if (!xmlData.startsWith("CDATA[", i + 3)) continue;
         const closeIndex = findClosingIndex(xmlData, "]]>", i, "StopNode is not closed.") - 2;
         i = closeIndex;
       } else {
