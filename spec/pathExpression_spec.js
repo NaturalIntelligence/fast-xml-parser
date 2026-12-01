@@ -561,4 +561,404 @@ describe("Path-Expression-Matcher Integration", function () {
 
   });
 
+  describe("Current-Node Attributes in Matcher", function () {
+
+    it("should retain current-node attributes across self-closing children", function () {
+      const xmlData = '<root kind="upper">before<child/>after</root>';
+
+      const parser = new XMLParser({
+        ignoreAttributes: false,
+        jPath: false,
+        tagValueProcessor: (tag, value, matcher) =>
+          tag === 'root' && matcher.getAttrValue('kind') === 'upper'
+            ? value.toUpperCase()
+            : value,
+      });
+
+      const result = parser.parse(xmlData);
+
+      expect(result).toEqual({
+        root: {
+          '@_kind': 'upper',
+          '#text': 'BEFOREAFTER',
+          child: '',
+        },
+      });
+    });
+
+    it("should retain current-node attributes across paired, nested, stop, unpaired, and omitted children", function () {
+      const xmlData =
+        '<root kind="upper">' +
+          'a' +
+          '<paired kind="lower">p1<deep kind="deep"/>p2</paired>' +
+          'b' +
+          '<stopNode><span>raw</span></stopNode>' +
+          'c' +
+          '<br>' +
+          'd' +
+          '<skip kind="skip">ignored</skip>' +
+          'e' +
+          '<skipSelf/>' +
+          'f' +
+          '<skipUnpaired>' +
+          'g' +
+        '</root>';
+
+      const parser = new XMLParser({
+        ignoreAttributes: false,
+        jPath: false,
+        stopNodes: ['root.stopNode'],
+        unpairedTags: ['br', 'skipUnpaired'],
+        updateTag: (tagName) => {
+          if (tagName === 'skip' || tagName === 'skipSelf' || tagName === 'skipUnpaired') {
+            return false;
+          }
+          return tagName;
+        },
+        tagValueProcessor: (tag, value, matcher) => {
+          if (tag === 'root' && matcher.getAttrValue('kind') === 'upper') {
+            return value.toUpperCase();
+          }
+          if (tag === 'paired' && matcher.getAttrValue('kind') === 'lower') {
+            return `[${value}]`;
+          }
+          return value;
+        },
+      });
+
+      const result = parser.parse(xmlData);
+
+      expect(result.root['#text']).toBe('ABCDEFG');
+      expect(result.root.paired['#text']).toBe('[p1][p2]');
+      expect(result.root.stopNode).toBe('<span>raw</span>');
+      expect(result.root.skip).toBeUndefined();
+      expect(result.root.skipSelf).toBeUndefined();
+      expect(result.root.skipUnpaired).toBeUndefined();
+    });
+
+    it("should retain current-node attributes for CDATA and entity tagFilter after a child", function () {
+      const xmlData = '<root kind="upper" decode="yes">a &amp;<child/>b &amp;<![CDATA[cd]]></root>';
+
+      const parser = new XMLParser({
+        ignoreAttributes: false,
+        jPath: false,
+        processEntities: {
+          enabled: true,
+          tagFilter: (tagName, matcher) =>
+            tagName === 'root' && matcher.getAttrValue('decode') === 'yes',
+        },
+        tagValueProcessor: (tag, value, matcher) =>
+          tag === 'root' && matcher.getAttrValue('kind') === 'upper'
+            ? value.toUpperCase()
+            : value,
+      });
+
+      const result = parser.parse(xmlData);
+
+      expect(result.root['#text']).toBe('A &B &CD');
+    });
+
+    it("should not let processing instructions overwrite parent matcher attributes", function () {
+      const xmlData = '<root kind="upper">before<?pi kind="lower"?>after</root>';
+
+      const parser = new XMLParser({
+        ignoreAttributes: false,
+        jPath: false,
+        tagValueProcessor: (tag, value, matcher) =>
+          tag === 'root' && matcher.getAttrValue('kind') === 'upper'
+            ? value.toUpperCase()
+            : value,
+      });
+
+      const result = parser.parse(xmlData);
+
+      expect(result.root['#text']).toBe('BEFOREAFTER');
+      expect(result.root['?pi']).toEqual({ '@_kind': 'lower' });
+    });
+
+    it("should not overwrite parent matcher attributes when PI tags are ignored, have boolean attrs, or attributes are ignored", function () {
+      const ignoredPiParser = new XMLParser({
+        ignoreAttributes: false,
+        ignorePiTags: true,
+        allowBooleanAttributes: true,
+        jPath: false,
+        tagValueProcessor: (tag, value, matcher) =>
+          tag === 'root' && matcher.getAttrValue('kind') === 'upper'
+            ? value.toUpperCase()
+            : value,
+      });
+
+      expect(
+        ignoredPiParser.parse('<root kind="upper">a<?pi kind="lower"?>b<?pi flag?>c<?pi?>d</root>')
+      ).toEqual({
+        root: {
+          '@_kind': 'upper',
+          '#text': 'ABCD',
+        },
+      });
+
+      let sawAttrOnRoot = false;
+      const ignoredAttrsParser = new XMLParser({
+        ignoreAttributes: true,
+        jPath: false,
+        tagValueProcessor: (tag, value, matcher) => {
+          if (tag === 'root' && matcher.hasAttr('kind')) {
+            sawAttrOnRoot = true;
+          }
+          return value;
+        },
+      });
+
+      ignoredAttrsParser.parse('<root>before<?pi kind="lower"?>after</root>');
+      expect(sawAttrOnRoot).toBe(false);
+    });
+
+    it("should expose boolean attributes to stopNodes and callbacks when allowBooleanAttributes is true", function () {
+      const xmlData = '<root><code raw><b>keep raw</b></code><code><b>parse me</b></code></root>';
+
+      const parser = new XMLParser({
+        ignoreAttributes: false,
+        allowBooleanAttributes: true,
+        stopNodes: ['root.code[raw]'],
+      });
+
+      const result = parser.parse(xmlData);
+
+      expect(result).toEqual({
+        root: {
+          code: [
+            {
+              '@_raw': true,
+              '#text': '<b>keep raw</b>',
+            },
+            {
+              b: 'parse me',
+            },
+          ],
+        },
+      });
+    });
+
+    it("should not expose boolean attributes when allowBooleanAttributes is false", function () {
+      const xmlData = '<root><code raw><b>parse me</b></code></root>';
+
+      const parser = new XMLParser({
+        ignoreAttributes: false,
+        allowBooleanAttributes: false,
+        stopNodes: ['root.code[raw]'],
+      });
+
+      const result = parser.parse(xmlData);
+
+      expect(result).toEqual({
+        root: {
+          code: {
+            b: 'parse me',
+          },
+        },
+      });
+    });
+
+    it("should expose boolean attributes in attributeValueProcessor, tagValueProcessor, and updateTag", function () {
+      const xmlData = '<root loud id="7">before<flag raw/>after</root>';
+      const seenInUpdateTag = [];
+
+      const parser = new XMLParser({
+        ignoreAttributes: false,
+        allowBooleanAttributes: true,
+        jPath: false,
+        attributeValueProcessor: (name, val, matcher) => {
+          if (name === 'id' && matcher.hasAttr('loud') && matcher.getAttrValue('loud') === true) {
+            return 'LOUD-' + val;
+          }
+          return val;
+        },
+        updateTag: (tagName, matcher) => {
+          if (tagName === 'flag') {
+            seenInUpdateTag.push({
+              hasRaw: matcher.hasAttr('raw'),
+              rawVal: matcher.getAttrValue('raw'),
+            });
+          }
+          return tagName;
+        },
+        tagValueProcessor: (tag, value, matcher) =>
+          tag === 'root' && matcher.getAttrValue('loud') === true
+            ? value.toUpperCase()
+            : value,
+      });
+
+      const result = parser.parse(xmlData);
+
+      expect(seenInUpdateTag).toEqual([{ hasRaw: true, rawVal: true }]);
+      expect(result).toEqual({
+        root: {
+          '@_loud': true,
+          '@_id': 'LOUD-7',
+          '#text': 'BEFOREAFTER',
+          flag: {
+            '@_raw': true,
+          },
+        },
+      });
+    });
+
+    it("should preserve raw matcher attribute values across child transitions despite output transformations", function () {
+      const xmlData = '<root kind="upper" num="01" hidden="yes" flag>before<child/>after</root>';
+      const snapshots = [];
+
+      const parser = new XMLParser({
+        ignoreAttributes: ['hidden'],
+        allowBooleanAttributes: true,
+        attributesGroupName: '$',
+        parseAttributeValue: true,
+        jPath: false,
+        transformAttributeName: (name) => name.toUpperCase(),
+        attributeValueProcessor: (name, val) => (name === 'kind' ? 'lower' : val),
+        updateTag: (tagName, matcher, attrs) => {
+          if (tagName === 'root' && attrs && attrs.$) {
+            attrs.$['@_KIND'] = 'mutated';
+            delete attrs.$['@_NUM'];
+          }
+          return tagName;
+        },
+        tagValueProcessor: (tag, value, matcher) => {
+          if (tag === 'root') {
+            snapshots.push({
+              value,
+              kind: matcher.getAttrValue('kind'),
+              num: matcher.getAttrValue('num'),
+              hidden: matcher.getAttrValue('hidden'),
+              flag: matcher.getAttrValue('flag'),
+            });
+            if (matcher.getAttrValue('kind') === 'upper') {
+              return value.toUpperCase();
+            }
+          }
+          return value;
+        },
+      });
+
+      const result = parser.parse(xmlData);
+
+      expect(snapshots).toEqual([
+        { value: 'before', kind: 'upper', num: '01', hidden: 'yes', flag: true },
+        { value: 'after', kind: 'upper', num: '01', hidden: 'yes', flag: true },
+      ]);
+      expect(result.root['#text']).toBe('BEFOREAFTER');
+      expect(result.root.$).toEqual({
+        '@_KIND': 'mutated',
+        '@_FLAG': true,
+      });
+    });
+
+    it("should retain raw current-node attributes in isArray after processing children", function () {
+      const xmlData = '<root><box kind="upper" flag hidden="yes"><item>1</item></box></root>';
+      const boxExpr = new Expression('root.box[kind=upper]');
+      const flagExpr = new Expression('root.box[flag]');
+      const attrChecks = [];
+
+      const parser = new XMLParser({
+        ignoreAttributes: ['hidden'],
+        allowBooleanAttributes: true,
+        attributesGroupName: '$',
+        jPath: false,
+        transformAttributeName: (name) => name.toUpperCase(),
+        attributeValueProcessor: (name, val) => (name === 'kind' ? 'lower' : val),
+        isArray: (tagName, matcher, isLeaf, isAttribute) => {
+          if (isAttribute) {
+            attrChecks.push({
+              tagName,
+              kind: matcher.getAttrValue('kind'),
+              flag: matcher.getAttrValue('flag'),
+              hidden: matcher.getAttrValue('hidden'),
+            });
+            return false;
+          }
+          return matcher.matches(boxExpr) && matcher.matches(flagExpr) && matcher.getAttrValue('hidden') === 'yes';
+        },
+      });
+
+      const result = parser.parse(xmlData);
+
+      expect(Array.isArray(result.root.box)).toBe(true);
+      expect(result.root.box[0].item).toBe(1);
+      expect(result.root.box[0].$).toEqual({
+        '@_KIND': 'lower',
+        '@_FLAG': true,
+      });
+      expect(attrChecks).toEqual([
+        { tagName: '$', kind: 'upper', flag: true, hidden: 'yes' },
+      ]);
+    });
+
+    it("should support boolean attributes with removeNSPrefix and retain parent attrs across self-closing and unpaired stopNodes", function () {
+      const xmlData = '<root kind="upper">a<code ns:raw/>b<br ns:raw>c<code ns:raw><b>raw</b></code>d</root>';
+
+      const parser = new XMLParser({
+        ignoreAttributes: false,
+        allowBooleanAttributes: true,
+        removeNSPrefix: true,
+        unpairedTags: ['br'],
+        stopNodes: ['root.code[raw]', 'root.br[raw]'],
+        jPath: false,
+        tagValueProcessor: (tag, value, matcher) =>
+          tag === 'root' && matcher.getAttrValue('kind') === 'upper'
+            ? value.toUpperCase()
+            : value,
+      });
+
+      const result = parser.parse(xmlData);
+
+      expect(result).toEqual({
+        root: {
+          '@_kind': 'upper',
+          '#text': 'ABCD',
+          code: [
+            { '@_raw': true },
+            { '@_raw': true, '#text': '<b>raw</b>' },
+          ],
+          br: { '@_raw': true },
+        },
+      });
+    });
+
+    it("should retain current-node attributes with preserveOrder: true and across repeated parse calls", function () {
+      const parser = new XMLParser({
+        ignoreAttributes: false,
+        preserveOrder: true,
+        jPath: false,
+        tagValueProcessor: (tag, value, matcher) =>
+          tag === 'root' && matcher.getAttrValue('kind') === 'upper'
+            ? value.toUpperCase()
+            : value,
+      });
+
+      const first = parser.parse('<root kind="upper">before<child/>after</root>');
+      const second = parser.parse('<root kind="lower">before<child/>after</root>');
+
+      expect(first).toEqual([
+        {
+          root: [
+            { '#text': 'BEFORE' },
+            { child: [] },
+            { '#text': 'AFTER' },
+          ],
+          ':@': { '@_kind': 'upper' },
+        },
+      ]);
+      expect(second).toEqual([
+        {
+          root: [
+            { '#text': 'before' },
+            { child: [] },
+            { '#text': 'after' },
+          ],
+          ':@': { '@_kind': 'lower' },
+        },
+      ]);
+    });
+
+  });
+
 });
