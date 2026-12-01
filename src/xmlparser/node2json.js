@@ -6,37 +6,15 @@ import { Matcher } from 'path-expression-matcher';
 const METADATA_SYMBOL = XmlNode.getMetaDataSymbol();
 
 /**
- * Helper function to strip attribute prefix from attribute map
- * @param {object} attrs - Attributes with prefix (e.g., {"@_class": "code"})
- * @param {string} prefix - Attribute prefix to remove (e.g., "@_")
- * @returns {object} Attributes without prefix (e.g., {"class": "code"})
- */
-function stripAttributePrefix(attrs, prefix) {
-  if (!attrs || typeof attrs !== 'object') return {};
-  if (!prefix) return attrs;
-
-  const rawAttrs = {};
-  for (const key in attrs) {
-    if (key.startsWith(prefix)) {
-      const rawName = key.substring(prefix.length);
-      rawAttrs[rawName] = attrs[key];
-    } else {
-      // Attribute without prefix (shouldn't normally happen, but be safe)
-      rawAttrs[key] = attrs[key];
-    }
-  }
-  return rawAttrs;
-}
-
-/**
  * 
  * @param {array} node 
  * @param {any} options 
  * @param {Matcher} matcher - Path matcher instance
  * @returns 
  */
-export default function prettify(node, options, matcher, readonlyMatcher) {
-  return compress(node, options, matcher, readonlyMatcher);
+export default function prettify(node, options, matcher, readonlyMatcher, rawAttrsByNode) {
+  matcher.reset();
+  return compress(node, options, matcher, readonlyMatcher, rawAttrsByNode);
 }
 
 /**
@@ -45,7 +23,7 @@ export default function prettify(node, options, matcher, readonlyMatcher) {
  * @param {Matcher} matcher - Path matcher instance
  * @returns object
  */
-function compress(arr, options, matcher, readonlyMatcher) {
+function compress(arr, options, matcher, readonlyMatcher, rawAttrsByNode) {
   let text;
   const compressedObj = {}; //This is intended to be a plain object
   for (let i = 0; i < arr.length; i++) {
@@ -53,11 +31,9 @@ function compress(arr, options, matcher, readonlyMatcher) {
     const property = propName(tagObj);
 
     // Push current property to matcher WITH RAW ATTRIBUTES (no prefix)
+    let rawAttrs;
     if (property !== undefined && property !== options.textNodeName) {
-      const rawAttrs = stripAttributePrefix(
-        tagObj[":@"] || {},
-        options.attributeNamePrefix
-      );
+      rawAttrs = rawAttrsByNode ? rawAttrsByNode.get(tagObj) : undefined;
       matcher.push(property, rawAttrs);
     }
 
@@ -68,7 +44,10 @@ function compress(arr, options, matcher, readonlyMatcher) {
       continue;
     } else if (tagObj[property]) {
 
-      let val = compress(tagObj[property], options, matcher, readonlyMatcher);
+      let val = compress(tagObj[property], options, matcher, readonlyMatcher, rawAttrsByNode);
+      if (rawAttrs !== undefined) {
+        matcher.updateCurrent(rawAttrs);
+      }
       const isLeaf = isLeafTag(val, options);
 
       if (Object.keys(val).length === 0 && options.alwaysCreateTextNode) {
