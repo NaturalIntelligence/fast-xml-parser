@@ -383,4 +383,28 @@ patronymic</person></root>`;
         // console.log(JSON.stringify(result,null,4));
         expect(result).toEqual(expected);
     });
+
+    it("should error for a '<![' construct that is not a CDATA section", function () {
+        const parser = new XMLParser();
+
+        // the first 4 characters of the value used to be dropped
+        expect(() => parser.parse(`<r><![X[0123456789]]></r>`))
+            .toThrowError("Invalid CDATA section.");
+        // '<![' followed by less than 9 characters used to read ']]>' back as the value
+        expect(() => parser.parse(`<r><![x]]></r>`))
+            .toThrowError("Invalid CDATA section.");
+        expect(() => parser.parse(`<r><![[payload]]></r>`))
+            .toThrowError("Invalid CDATA section.");
+        // CDATA is case sensitive
+        expect(() => parser.parse(`<r><![cdata[secret]]></r>`))
+            .toThrowError("Invalid CDATA section.");
+    });
+
+    it("should not let a '<![' construct hide the closing tag of a stop node", function () {
+        const parser = new XMLParser({ stopNodes: ["*.pre"] });
+
+        const result = parser.parse(`<r><pre>a<![X[</pre>]]></pre></r>`);
+
+        expect(result.r.pre).toEqual("a<![X[");
+    });
 });
