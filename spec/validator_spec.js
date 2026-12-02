@@ -377,6 +377,9 @@ attribute2="attribute2"
         validate('<rootNode>jekyll &aa</rootNode>', error);
         validate('<rootNode>jekyll &abcdefghij1234567890;</rootNode>');
         validate('<rootNode>jekyll &abcdefghij1234567890a;</rootNode>', error); // limit to 20 chars
+        // a numeric character reference must have at least one digit (XML 1.0 §4.1)
+        validate('<rootNode>jekyll &#; hyde</rootNode>', error);
+        validate('<rootNode>jekyll &#x; hyde</rootNode>', error);
     });
 });
 

@@ -450,11 +450,15 @@ function validateNumberAmpersand(xmlData, i) {
     i++;
     re = /[\da-fA-F]/;
   }
+  // A character reference must contain at least one digit before the ';'.
+  // Per XML 1.0 §4.1: CharRef ::= '&#' [0-9]+ ';' | '&#x' [0-9a-fA-F]+ ';'
+  let hasDigit = false;
   for (; i < xmlData.length; i++) {
     if (xmlData[i] === ';')
-      return i;
+      return hasDigit ? i : -1;
     if (!xmlData[i].match(re))
       break;
+    hasDigit = true;
   }
   return -1;
 }
