@@ -728,7 +728,16 @@ function parseValue(val, shouldParse, options) {
     const newval = val.trim();
     if (newval === 'true') return true;
     else if (newval === 'false') return false;
-    else return toNumber(val, options);
+    else {
+      // strnum may return NaN for strings that look like e-notation but are not
+      // valid numbers (e.g. spreadsheet cell refs like "E1"). Keep the original
+      // string instead of storing NaN, which JSON serializes as null.
+      const num = toNumber(val, options);
+      if (typeof num === 'number' && Number.isNaN(num)) {
+        return val;
+      }
+      return num;
+    }
   } else {
     if (util.isExist(val)) {
       return val;

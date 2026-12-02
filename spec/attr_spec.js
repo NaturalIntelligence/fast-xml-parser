@@ -359,5 +359,34 @@ id="7" data="foo bar" bug="true"/>`;
         //   console.log(output);
           expect(output.replace(/\s+/g, "")).toEqual(XMLdata.replace(/\s+/g, ""));
     });
+
+    // #888: cell refs like "E1" must not become NaN/null under parseAttributeValue
+    it("should keep spreadsheet cell refs that look like e-notation as strings", function() {
+        const xmlData = `<hyperlink ref="E1" location="Sheet2!A1"/><cell r="E10">E2</cell>`;
+        const expected = {
+            "hyperlink": {
+                "@_ref": "E1",
+                "@_location": "Sheet2!A1"
+            },
+            "cell": {
+                "#text": "E2",
+                "@_r": "E10"
+            }
+        };
+        const options = {
+            ignoreAttributes: false,
+            attributeNamePrefix: "@_",
+            parseAttributeValue: true,
+            parseTagValue: true,
+            trimValues: true
+        };
+        const parser = new XMLParser(options);
+        const result = parser.parse(xmlData);
+
+        expect(result).toEqual(expected);
+        expect(Number.isNaN(result.hyperlink["@_ref"])).toBe(false);
+        expect(Number.isNaN(result.cell["#text"])).toBe(false);
+        expect(Number.isNaN(result.cell["@_r"])).toBe(false);
+    });
 });
    

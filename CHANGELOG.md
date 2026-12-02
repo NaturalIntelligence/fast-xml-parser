@@ -1,5 +1,8 @@
 <small>Note: If you find missing information about particular minor version, that version must have been changed without any functional change in this library.</small>
 
+**4.5.8 / unreleased**
+- fix #888: keep original string when number parsing yields NaN (e.g. cell ref `"E1"` with `parseAttributeValue`)
+
 **4.5.5 / 2026-07-02**
 - fix: escape comment and CDATA delimiters when building XML (By [greymoth](https://github.com/greymoth-jp))
 
