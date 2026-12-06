@@ -304,6 +304,39 @@ describe("XMLParser PI", function () {
     expect(expected).toEqual(result);
   });
 
+  it("should end a PI containing a quote at its own '?>'", function () {
+    const xmlData = `<r><?note don't forget?><a>1</a><b>it's</b><?end?><c>3</c></r>`;
+
+    const jsObj = {
+      "r": {
+        "?note": "",
+        "a": 1,
+        "b": "it's",
+        "?end": "",
+        "c": 3
+      }
+    }
+    const parser = new XMLParser();
+    let result = parser.parse(xmlData);
+    // console.log(JSON.stringify(result, null, 4));
+    expect(result).toEqual(jsObj);
+  });
+
+  it("should not report a PI containing a quote as unclosed", function () {
+    const xmlData = `<r><?note don't forget?><a>1</a></r>`;
+
+    const jsObj = {
+      "r": {
+        "?note": "",
+        "a": 1
+      }
+    }
+    const parser = new XMLParser();
+    let result = parser.parse(xmlData);
+    // console.log(JSON.stringify(result, null, 4));
+    expect(result).toEqual(jsObj);
+  });
+
   it("should not add any empty line in the start", function () {
     const xmlData = `
       <?xml version="1.0"?>
