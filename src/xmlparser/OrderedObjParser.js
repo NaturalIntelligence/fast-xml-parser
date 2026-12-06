@@ -717,6 +717,10 @@ function tagExpWithClosingIndex(xmlData, i, closingChar = ">") {
   const len = xmlData.length;
   const closeCode0 = closingChar.charCodeAt(0);
   const closeCode1 = closingChar.length > 1 ? closingChar.charCodeAt(1) : -1;
+  // Only an element tag carries quoted attribute values, where a '>' is data. The
+  // content of a processing instruction has no quoting rules and the PI ends at the
+  // first '?>', so quotes and tabs are passed through untouched there.
+  const quotedValues = closingChar === ">";
 
   let result = '';
   let segmentStart = i;
@@ -724,7 +728,7 @@ function tagExpWithClosingIndex(xmlData, i, closingChar = ">") {
   for (let index = i; index < len; index++) {
     const code = xmlData.charCodeAt(index);
 
-    if (code === 34 || code === 39) { // " or '
+    if (quotedValues && (code === 34 || code === 39)) { // " or '
       // Skip the quoted value in one step: nothing inside it can close the tag
       index = xmlData.indexOf(xmlData[index], index + 1);
       if (index === -1) return;
@@ -738,7 +742,7 @@ function tagExpWithClosingIndex(xmlData, i, closingChar = ">") {
         result += xmlData.substring(segmentStart, index);
         return { data: result, index };
       }
-    } else if (code === 9) { // \t - only replace with space outside attribute values
+    } else if (quotedValues && code === 9) { // \t - only replace with space outside attribute values
       // Flush accumulated segment, add space, start new segment
       result += xmlData.substring(segmentStart, index) + ' ';
       segmentStart = index + 1;
