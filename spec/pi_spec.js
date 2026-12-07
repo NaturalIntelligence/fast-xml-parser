@@ -304,6 +304,32 @@ describe("XMLParser PI", function () {
     expect(expected).toEqual(result);
   });
 
+  it("should close a PI tag at the first '?>' when its content has a quote", function () {
+    const xmlData = `<r><?pi "?><b>hi</b></r>`;
+    const jsObj = {
+      "r": {
+        "?pi": "",
+        "b": "hi"
+      }
+    };
+    const parser = new XMLParser();
+    let result = parser.parse(xmlData);
+    expect(result).toEqual(jsObj);
+  });
+
+  it("should process a PI tag whose content has an unpaired apostrophe", function () {
+    const xmlData = `<r><?pi it's ?><b>x</b></r>`;
+    const jsObj = {
+      "r": {
+        "?pi": "",
+        "b": "x"
+      }
+    };
+    const parser = new XMLParser();
+    let result = parser.parse(xmlData);
+    expect(result).toEqual(jsObj);
+  });
+
   it("should not add any empty line in the start", function () {
     const xmlData = `
       <?xml version="1.0"?>
