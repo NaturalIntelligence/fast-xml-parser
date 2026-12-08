@@ -761,6 +761,33 @@ function findClosingChar(xmlData, char, i, errMsg) {
   return closingIndex; // no offset needed
 }
 
+/**
+ * Find the index of the '>' that closes the tag starting at i,
+ * skipping '>' characters inside single or double quotes.
+ * Returns -1 when no such '>' exists (or a quote is left unclosed).
+ */
+function findTagEnd(xmlData, i) {
+  let quote = null;
+  for (let index = i + 1; index < xmlData.length; index++) {
+    const ch = xmlData[index];
+    if (ch === "<") {
+      // A '<' before the closing '>' means this is not one tag: the text
+      // holds a nested tag (or a '<' comparison in raw text) and the
+      // quote-aware scan cannot tell where the tag ends. Bail out so the
+      // caller falls back to the plain '>' scan.
+      return -1;
+    }
+    if (quote !== null) {
+      if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === ">") {
+      return index;
+    }
+  }
+  return -1;
+}
+
 function readTagExp(xmlData, i, removeNSPrefix, closingChar = ">") {
   const result = tagExpWithClosingIndex(xmlData, i + 1, closingChar);
   if (!result) return;
@@ -846,7 +873,12 @@ function readStopNodeData(xmlData, tagName, i) {
           // no closing '>'. use lenient approach to find '<' instead of readTagExp, to avoid repeated rescans.
           lenient = true;
           if (nextGt < i) {
-            nextGt = xmlData.indexOf(">", i);
+            // The '>' that ends this tag may sit inside quotes (e.g. <raw a=">"/>).
+            // A plain indexOf would stop there and miss the closing '/', miscounting
+            // a self-closing tag as an opening one. Scan quote-aware first, and fall
+            // back to the plain '>' when a quote is left unclosed.
+            nextGt = findTagEnd(xmlData, i);
+            if (nextGt === -1) nextGt = xmlData.indexOf(">", i);
             if (nextGt === -1) return; // no '>' left, so no closing tag can follow
           }
           const nextLt = xmlData.indexOf("<", i + 1);
