@@ -718,6 +718,14 @@ function tagExpWithClosingIndex(xmlData, i, closingChar = ">") {
   const closeCode0 = closingChar.charCodeAt(0);
   const closeCode1 = closingChar.length > 1 ? closingChar.charCodeAt(1) : -1;
 
+  // A processing instruction ends at the first '?>' (XML 1.0 production 16), so the quote skip
+  // below must stay inside it. An element tag has no such limit: '>' is legal in an attr value.
+  let piEnd = -1;
+  if (closeCode1 !== -1) {
+    piEnd = xmlData.indexOf(closingChar, i);
+    if (piEnd === -1) return; // no '?>' left, so the instruction is not closed
+  }
+
   let result = '';
   let segmentStart = i;
 
@@ -725,9 +733,15 @@ function tagExpWithClosingIndex(xmlData, i, closingChar = ">") {
     const code = xmlData.charCodeAt(index);
 
     if (code === 34 || code === 39) { // " or '
-      // Skip the quoted value in one step: nothing inside it can close the tag
-      index = xmlData.indexOf(xmlData[index], index + 1);
-      if (index === -1) return;
+      // Skip the quoted value in one step: nothing inside it can close the tag.
+      // In a PI only a quote that pairs up before the '?>' delimits a value; a later one is
+      // plain data, and skipping to it would read past the end of the instruction.
+      const quoteEnd = xmlData.indexOf(xmlData[index], index + 1);
+      if (quoteEnd !== -1 && (piEnd === -1 || quoteEnd < piEnd)) {
+        index = quoteEnd;
+      } else if (piEnd === -1) {
+        return;
+      }
     } else if (code === closeCode0) {
       if (closeCode1 !== -1) {
         if (xmlData.charCodeAt(index + 1) === closeCode1) {
