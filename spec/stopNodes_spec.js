@@ -515,4 +515,26 @@ describe("XMLParser StopNodes", function () {
     expect(result).toEqual(expected);
 
   });
+
+  it("(issue #943) should not end a stop node at a nested closing tag when raw text holds a '<' comparison", function () {
+
+    const raw = `<bad '>a < b ? "<raw>inner</raw>" : c > d`;
+    const xmlData = `<root><raw>${raw}</raw><after/></root>`;
+    const options = {
+      stopNodes: ["root.raw"]
+    };
+
+    const expected = {
+      "root": {
+        "raw": raw,
+        "after": ""
+      }
+    }
+
+    const parser = new XMLParser(options);
+    const result = parser.parse(xmlData);
+
+    expect(result).toEqual(expected);
+
+  });
 });

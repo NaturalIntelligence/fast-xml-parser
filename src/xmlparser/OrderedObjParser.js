@@ -770,6 +770,13 @@ function findTagEnd(xmlData, i) {
   let quote = null;
   for (let index = i + 1; index < xmlData.length; index++) {
     const ch = xmlData[index];
+    if (ch === "<") {
+      // A '<' before the closing '>' means this is not one tag: the text
+      // holds a nested tag (or a '<' comparison in raw text) and the
+      // quote-aware scan cannot tell where the tag ends. Bail out so the
+      // caller falls back to the plain '>' scan.
+      return -1;
+    }
     if (quote !== null) {
       if (ch === quote) quote = null;
     } else if (ch === '"' || ch === "'") {
