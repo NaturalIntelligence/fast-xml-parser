@@ -23,18 +23,21 @@ export default class DocTypeReader {
             i = i + 9;
             let angleBracketsCount = 1;
             let hasBody = false, comment = false;
-            let quoteChar = null; // tracks an open SYSTEM/PUBLIC literal before the '[' body
+            let quoteChar = null; // tracks an open quoted literal: a SYSTEM/PUBLIC
+                                  // identifier before the '[' body, or a literal
+                                  // inside the internal subset (e.g. an ATTLIST
+                                  // default value, which is skipped not parsed)
             let exp = "";
             for (; i < xmlData.length; i++) {
-                // Inside a quoted external-identifier literal — XML allows '<'
-                // and '>' as plain data here, so they must not be interpreted
-                // as DOCTYPE structure until the matching quote closes.
+                // Inside a quoted literal — XML allows '<' and '>' as plain data
+                // here, so they must not be interpreted as DOCTYPE structure
+                // until the matching quote closes.
                 if (quoteChar !== null) {
                     if (xmlData[i] === quoteChar) quoteChar = null;
                     exp += xmlData[i];
                     continue;
                 }
-                if (!hasBody && !comment && (xmlData[i] === '"' || xmlData[i] === "'")) {
+                if (!comment && (xmlData[i] === '"' || xmlData[i] === "'")) {
                     quoteChar = xmlData[i];
                     exp += xmlData[i];
                     continue;

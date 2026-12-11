@@ -304,6 +304,42 @@ describe("XMLParser Entities", function () {
         expect(result).toEqual(expected);
     });
 
+    it("should not end DOCTYPE on a '>' inside an !ATTLIST default value", function () {
+        const xmlData = `<!DOCTYPE r [<!ATTLIST e a CDATA "x>y"><!ENTITY q "QQ">]><r>&q;</r>`;
+
+        const expected = {
+            "r": "QQ"
+        };
+
+        const options = {
+            attributeNamePrefix: "",
+            ignoreAttributes: false,
+            processEntities: true
+        };
+        const parser = new XMLParser(options);
+        let result = parser.parse(xmlData);
+
+        expect(result).toEqual(expected);
+    });
+
+    it("should not read an entity declaration from an !ATTLIST default value", function () {
+        const xmlData = `<!DOCTYPE r [<!ATTLIST e a CDATA "<!ENTITY x 'pwn'>">]><r>&x;</r>`;
+
+        const expected = {
+            "r": "&x;"
+        };
+
+        const options = {
+            attributeNamePrefix: "",
+            ignoreAttributes: false,
+            processEntities: true
+        };
+        const parser = new XMLParser(options);
+        let result = parser.parse(xmlData);
+
+        expect(result).toEqual(expected);
+    });
+
     it("should build by decoding default entities in preserve mode", function () {
         const jsObj = [
             {
