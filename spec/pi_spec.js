@@ -342,4 +342,14 @@ describe("XMLParser PI", function () {
     // console.log(JSON.stringify(result, null, 4));
     expect(result).toEqual(jsObj);
   });
+
+  it("should parse PI with an unpaired quote in its data", function () {
+    const parser = new XMLParser();
+    expect(parser.parse(`<r><?note don't forget?><a>1</a><b>it's</b><?end?><c>3</c></r>`))
+      .toEqual({ r: { "?note": "", a: 1, b: "it's", "?end": "", c: 3 } });
+    expect(parser.parse(`<r><?note don't forget?><a>1</a></r>`))
+      .toEqual({ r: { "?note": "", a: 1 } });
+    expect(parser.parse(`<r><?note say "hi"?><a>1</a></r>`))
+      .toEqual({ r: { "?note": "", a: 1 } });
+  });
 });
