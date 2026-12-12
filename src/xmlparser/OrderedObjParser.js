@@ -724,7 +724,7 @@ function tagExpWithClosingIndex(xmlData, i, closingChar = ">") {
   for (let index = i; index < len; index++) {
     const code = xmlData.charCodeAt(index);
 
-    if (code === 34 || code === 39) { // " or '
+    if (closeCode1 === -1 && (code === 34 || code === 39)) { // " or '
       // Skip the quoted value in one step: nothing inside it can close the tag
       index = xmlData.indexOf(xmlData[index], index + 1);
       if (index === -1) return;
