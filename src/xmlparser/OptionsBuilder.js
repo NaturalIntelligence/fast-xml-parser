@@ -21,6 +21,7 @@ export const defaultOptions = {
   parseTagValue: true,
   parseAttributeValue: false,
   trimValues: true, //Trim string values of tag and attributes
+  normalizeAttributeValues: false, //Replace literal tab/newline/CR in attribute values with spaces (XML 1.0 §3.3.3)
   cdataPropName: false,
   numberParseOptions: {
     hex: true,
