@@ -180,7 +180,7 @@ Bundle size
 # Supporters
 #### Contributors
 
-This project exists thanks to [all](graphs/contributors) the people who contribute. [[Contribute](docs/CONTRIBUTING.md)].
+This project exists thanks to [all](graphs/contributors) the people who contribute. [[Contribute](CONTRIBUTING.md) · [Developer Guide](DEVELOPER.md) · [Code of Conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)].
 
 <a href="graphs/contributors"><img src="https://opencollective.com/fast-xml-parser/contributors.svg?width=890&button=false" /></a>
 
