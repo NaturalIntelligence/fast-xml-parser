@@ -457,7 +457,7 @@ const parseXml = function (xmlData) {
 
         //save text as child node
         if (currentNode && textData) {
-          if (currentNode.tagname !== '!xml') {
+          if (currentNode !== xmlObj) {
             //when nested tag is found
             textData = this.saveTextToParentTag(textData, currentNode, this.readonlyMatcher, false);
           }
@@ -495,9 +495,7 @@ const parseXml = function (xmlData) {
         namespace = extractNamespace(rawTagName);
 
         // Push tag to matcher FIRST (with empty attrs for now) so callbacks see correct path
-        if (tagName !== xmlObj.tagname) {
-          this.matcher.push(tagName, {}, namespace);
-        }
+        this.matcher.push(tagName, {}, namespace);
 
         // Now build attributes - callbacks will see correct matcher state
         if (tagName !== tagExp && attrExpPresent) {
@@ -513,9 +511,7 @@ const parseXml = function (xmlData) {
         }
 
         // Now check if this is a stop node (after attributes are set)
-        if (tagName !== xmlObj.tagname) {
-          this.isCurrentNodeStopNode = this.isItStopNode();
-        }
+        this.isCurrentNodeStopNode = this.isItStopNode();
 
         const startIndex = options.captureMetaData ? getOriginalIndex(i, crlfPositions) : i;
         if (this.isCurrentNodeStopNode) {
