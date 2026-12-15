@@ -527,6 +527,25 @@ describe("Path-Expression-Matcher Integration", function () {
       expect(result.root.outer.script).toContain('<inner>content</inner>');
     });
 
+    it("should keep jPath aligned for a tag named like the document root node", function () {
+      const xmlData = `<root><body><!xml/><script><inner>content</inner></script><p>text</p></body></root>`;
+
+      const jPaths = [];
+      const parser = new XMLParser({
+        stopNodes: ["root.body.script"],
+        tagValueProcessor: (tagName, val, jPath) => {
+          jPaths.push(jPath);
+          return val;
+        }
+      });
+
+      const result = parser.parse(xmlData);
+
+      expect(jPaths).toEqual(["root.body.p"]);
+      expect(typeof result.root.body.script).toBe('string');
+      expect(result.root.body.script).toBe('<inner>content</inner>');
+    });
+
   });
 
   describe("Performance and Optimization", function () {
