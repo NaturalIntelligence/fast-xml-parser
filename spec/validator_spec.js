@@ -452,6 +452,82 @@ describe("should report correct line numbers for unclosed tags", () => {
             {InvalidAttr: "Attribute 'attri' is without value."}, 1, 16));
 });
 
+describe("XML Validator unclosed comment and CDATA after the root element", function () {
+    it("should not validate unclosed comment after self closing root node", function () {
+        validate("<root/><!--", {
+            InvalidXml: "Comment is not closed."
+        }, 1, 8);
+    });
+
+    it("should not validate unclosed comment with text after self closing root node", function () {
+        validate("<root/><!-- unclosed", {
+            InvalidXml: "Comment is not closed."
+        }, 1, 8);
+    });
+
+    it("should not validate unclosed comment after closed root node", function () {
+        validate("<root><!-- ok --></root><!-- unclosed", {
+            InvalidXml: "Comment is not closed."
+        }, 1, 25);
+    });
+
+    it("should not validate unclosed CDATA after self closing root node", function () {
+        validate("<root/><![CDATA[unclosed", {
+            InvalidXml: "CDATA is not closed."
+        }, 1, 8);
+    });
+
+    it("should not validate comment with incomplete closing after self closing root node", function () {
+        validate("<root/><!-- a --", {
+            InvalidXml: "Comment is not closed."
+        }, 1, 8);
+    });
+
+    it("should not validate unclosed comment followed by white space", function () {
+        validate("<root/><!--   ", {
+            InvalidXml: "Comment is not closed."
+        }, 1, 8);
+    });
+
+    it("should validate closed comments after the root node", function () {
+        validate("<root/><!-- ok -->");
+        validate("<root><!-- ok --></root><!-- a --><!-- b -->");
+    });
+
+    it("should report the line of an unclosed comment or CDATA started on another line", function () {
+        validate("<root/>\n<!-- unclosed", {
+            InvalidXml: "Comment is not closed."
+        }, 2, 1);
+        validate("<root>\n</root>\n\n<![CDATA[unclosed\nmore\n", {
+            InvalidXml: "CDATA is not closed."
+        }, 4, 1);
+        validate("<root>\r\n</root>\r\n<!-- unclosed\r\n", {
+            InvalidXml: "Comment is not closed."
+        }, 3, 1);
+    });
+
+    it("should still report unclosed comment or CDATA inside an element as unclosed tag", function () {
+        validate("<root><!-- unclosed", {
+            InvalidTag: "Unclosed tag 'root'."
+        }, 1, 1);
+        validate("<root><![CDATA[unclosed", {
+            InvalidTag: "Unclosed tag 'root'."
+        }, 1, 1);
+    });
+
+    it("should not validate unclosed comment after an unpaired tag", function () {
+        const result = XMLValidator.validate("<br><!-- unclosed", {
+            unpairedTags: ["br"]
+        });
+        expect(result.err).toEqual({
+            code: "InvalidXml",
+            msg: "Comment is not closed.",
+            line: 1,
+            col: 5
+        });
+    });
+});
+
 describe("XML Validator with options", function () {
     it('- Unpaired tags', () =>
         validate(`<parent><extra></parent>`,

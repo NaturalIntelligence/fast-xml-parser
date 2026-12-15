@@ -38,7 +38,8 @@ export function validate(xmlData, options) {
       i++;
 
       if (xmlData[i] === '!') {
-        i = readCommentAndCDATA(xmlData, i);
+        i = readCommentAndCDATA(xmlData, i, tags.length, tagFound);
+        if (i.err) return i;
         continue;
       } else {
         let closingTag = false;
@@ -146,7 +147,8 @@ export function validate(xmlData, options) {
             if (xmlData[i + 1] === '!') {
               //comment or CADATA
               i++;
-              i = readCommentAndCDATA(xmlData, i);
+              i = readCommentAndCDATA(xmlData, i, tags.length, tagFound);
+              if (i.err) return i;
               continue;
             } else if (xmlData[i + 1] === '?') {
               i = readPI(xmlData, ++i);
@@ -218,14 +220,20 @@ function readPI(xmlData, i) {
   return i;
 }
 
-function readCommentAndCDATA(xmlData, i) {
-  if (xmlData.length > i + 5 && xmlData[i + 1] === '-' && xmlData[i + 2] === '-') {
+function readCommentAndCDATA(xmlData, i, openTagsCount, tagFound) {
+  const start = i - 1;
+  if (xmlData[i + 1] === '-' && xmlData[i + 2] === '-') {
     //comment
+    let closed = false;
     for (i += 3; i < xmlData.length; i++) {
       if (xmlData[i] === '-' && xmlData[i + 1] === '-' && xmlData[i + 2] === '>') {
         i += 2;
+        closed = true;
         break;
       }
+    }
+    if (!closed && openTagsCount === 0 && tagFound) {
+      return getErrorObject('InvalidXml', 'Comment is not closed.', getLineNumberForPosition(xmlData, start));
     }
   } else if (
     xmlData.length > i + 8 &&
@@ -249,7 +257,6 @@ function readCommentAndCDATA(xmlData, i) {
       }
     }
   } else if (
-    xmlData.length > i + 9 &&
     xmlData[i + 1] === '[' &&
     xmlData[i + 2] === 'C' &&
     xmlData[i + 3] === 'D' &&
@@ -258,11 +265,16 @@ function readCommentAndCDATA(xmlData, i) {
     xmlData[i + 6] === 'A' &&
     xmlData[i + 7] === '['
   ) {
+    let closed = false;
     for (i += 8; i < xmlData.length; i++) {
       if (xmlData[i] === ']' && xmlData[i + 1] === ']' && xmlData[i + 2] === '>') {
         i += 2;
+        closed = true;
         break;
       }
+    }
+    if (!closed && openTagsCount === 0 && tagFound) {
+      return getErrorObject('InvalidXml', 'CDATA is not closed.', getLineNumberForPosition(xmlData, start));
     }
   }
 
