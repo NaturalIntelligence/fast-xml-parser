@@ -491,8 +491,10 @@ const parseXml = function (xmlData) {
         let rawAttrs = {};
         let namespace = undefined;
 
-        // Extract namespace from rawTagName
-        namespace = extractNamespace(rawTagName);
+        // Extract namespace from rawTagName. The matcher renders a node as
+        // `namespace:tag`, so the prefix is a separate namespace only once
+        // removeNSPrefix has taken it off the tag name.
+        if (options.removeNSPrefix) namespace = extractNamespace(rawTagName);
 
         // Push tag to matcher FIRST (with empty attrs for now) so callbacks see correct path
         if (tagName !== xmlObj.tagname) {
