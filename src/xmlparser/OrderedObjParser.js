@@ -334,6 +334,9 @@ const parseXml = function (xmlData) {
 
         if (currentNode) {
           textData = this.saveTextToParentTag(textData, currentNode, this.readonlyMatcher);
+          if (this.options.alwaysCreateTextNode && currentNode.child.length === 0) {
+            currentNode.add(this.options.textNodeName, "");
+          }
         }
 
         //check if last tag of nested tag was unpaired tag
@@ -564,6 +567,9 @@ const parseXml = function (xmlData) {
             if (prefixedAttrs) {
               childNode[":@"] = prefixedAttrs;
             }
+            if (this.options.alwaysCreateTextNode) {
+              childNode.add(this.options.textNodeName, "");
+            }
             this.addChild(currentNode, childNode, this.readonlyMatcher, startIndex);
 
             if (options.captureMetaData) {
@@ -576,6 +582,9 @@ const parseXml = function (xmlData) {
             const childNode = new xmlNode(tagName);
             if (prefixedAttrs) {
               childNode[":@"] = prefixedAttrs;
+            }
+            if (this.options.alwaysCreateTextNode) {
+              childNode.add(this.options.textNodeName, "");
             }
             this.addChild(currentNode, childNode, this.readonlyMatcher, startIndex);
 
