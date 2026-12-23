@@ -25,13 +25,12 @@ export function validate(xmlData, options) {
     xmlData = xmlData.substr(1);
   }
 
-  xmlCharScan.lastIndex = 0;
-  let charMatch;
-  while ((charMatch = xmlCharScan.exec(xmlData)) !== null) {
-    if (charMatch[0].length === 1) {
-      const hex = xmlData.codePointAt(charMatch.index).toString(16).toUpperCase().padStart(4, '0');
-      return getErrorObject('InvalidChar', 'Invalid character U+' + hex + ' outside the XML 1.0 character range.', getLineNumberForPosition(xmlData, charMatch.index));
-    }
+  const charMatch = forbiddenChar.exec(xmlData);
+  if (charMatch !== null) {
+    //the forbidden character is the last one of the match
+    const charIndex = charMatch.index + charMatch[0].length - 1;
+    const hex = xmlData.charCodeAt(charIndex).toString(16).toUpperCase().padStart(4, '0');
+    return getErrorObject('InvalidChar', 'Invalid character U+' + hex + ' outside the XML 1.0 character range.', getLineNumberForPosition(xmlData, charIndex));
   }
 
   for (let i = 0; i < xmlData.length; i++) {
@@ -204,14 +203,13 @@ export function validate(xmlData, options) {
  *   Char ::= #x9 | #xA | #xD | [#x20-#xD7FF] | [#xE000-#xFFFD] | [#x10000-#x10FFFF]
  * This excludes most C0 control characters and the noncharacters U+FFFE and
  * U+FFFF. Supplementary code points reach a string only as a surrogate pair,
- * so the alternation pairs a lead with a trail surrogate first: any surrogate
- * half the scan still matches on its own (a single code unit) can never form
- * an allowed character. Matches of length 2 are well-formed pairs and are
- * skipped; the first single-unit match is invalid XML. One native scan when
- * the document holds no forbidden characters, which is the common case.
+ * so a lead without a trail, or a trail without a lead before it, is forbidden
+ * too. Surrogate pairs do not match, so valid text is one native scan.
+ * No `u` flag or lookbehind: Babel rewrites the first for the browser bundles
+ * in a way that moves the match, and older browsers cannot parse the second.
  */
 // eslint-disable-next-line no-control-regex
-const xmlCharScan = /[\uD800-\uDBFF][\uDC00-\uDFFF]|[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]|[\uD800-\uDFFF]/g;
+const forbiddenChar = /[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 function isWhiteSpace(char) {
   return char === ' ' || char === '\t' || char === '\n' || char === '\r';

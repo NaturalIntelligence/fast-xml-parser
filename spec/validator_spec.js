@@ -534,6 +534,16 @@ describe("XMLValidator XML 1.0 character range", function () {
         validate("<rootNode>a\uD800b</rootNode>", errorFor("D800"), 1, 12);
         validate("<rootNode>a\uDC00b</rootNode>", errorFor("DC00"), 1, 12);
         validate("<rootNode>a\uD800</rootNode>", errorFor("D800"), 1, 12);
+        validate("\uDC00<rootNode/>", errorFor("DC00"), 1, 1);
+        validate("<rootNode>\uD83D\uDE00\uDC00</rootNode>", errorFor("DC00"), 1, 13);
+    });
+
+    it("should scan text with many surrogate pairs in one pass", function () {
+        const exec = spyOn(RegExp.prototype, "exec").and.callThrough();
+        const result = XMLValidator.validate("<a>" + "\uD83D\uDE00".repeat(1000) + "</a>");
+        const scans = exec.calls.count();
+        expect(result).toBeTrue();
+        expect(scans).toBeLessThan(100);
     });
 
     it("should validate characters the XML 1.0 character range allows", function () {
