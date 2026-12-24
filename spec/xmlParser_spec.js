@@ -1010,6 +1010,37 @@ describe("XMLParser", function() {
         expect(result).toEqual(expected);
     });
 
+    it("should create text node for empty tags when alwaysCreateTextNode is true in preserveOrder", function() {
+        const xmlData = `<root><a></a><b/><c id="1"></c><d id="1"/><br></root>`;
+        const expected = [
+            {
+                "root": [
+                    { "a": [ { "#text": "" } ] },
+                    { "b": [ { "#text": "" } ] },
+                    { "c": [ { "#text": "" } ], ":@": { "@_id": "1" } },
+                    { "d": [ { "#text": "" } ], ":@": { "@_id": "1" } },
+                    { "br": [ { "#text": "" } ] }
+                ]
+            }
+        ];
+
+        const options = {
+            alwaysCreateTextNode: true,
+            ignoreAttributes: false,
+            preserveOrder: true,
+            unpairedTags: ["br"]
+        };
+        const parser = new XMLParser(options);
+        let result = parser.parse(xmlData);
+        expect(result).toEqual(expected);
+    });
+
+    it("should not create text node for empty tags in preserveOrder by default", function() {
+        const parser = new XMLParser({ preserveOrder: true });
+        const result = parser.parse(`<root><a></a><b/></root>`);
+        expect(result).toEqual([{ "root": [{ "a": [] }, { "b": [] }] }]);
+    });
+
     it("should not parse value when trimValues: false && tag value has white spaces", function() {
         const XMLdata = `
         <root attri="   ibu  te   ">
