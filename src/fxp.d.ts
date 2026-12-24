@@ -299,6 +299,18 @@ export type X2jOptions = {
   trimValues?: boolean;
 
   /**
+   * Whether to normalize attribute values as XML 1.0 section 3.3.3 requires:
+   * each literal tab, line feed or carriage return in an attribute value is
+   * replaced with a space before character/entity references are decoded, so
+   * a reference such as `&#10;` still produces the character itself.
+   * Line-ending normalization (section 2.11) runs first, so a literal
+   * `\r\n` becomes a single space.
+   *
+   * Defaults to `false` (literal whitespace is preserved, legacy behaviour)
+   */
+  normalizeAttributeValues?: boolean;
+
+  /**
    * Give a property name to set CDATA values to instead of merging to tag's text value
    * 
    * Defaults to `false`

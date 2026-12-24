@@ -423,4 +423,59 @@ id="7" data="foo bar" bug="true"/>`;
         // console.log(JSON.stringify(result, null, 4));
         expect(result).toEqual(expected);
     });
+
+    it("should normalize literal tab, LF and CRLF in attribute values when normalizeAttributeValues is set (#920)", function () {
+        const parser = new XMLParser({
+            ignoreAttributes: false,
+            attributeNamePrefix: "",
+            normalizeAttributeValues: true
+        });
+
+        expect(parser.parse('<r a="x\ny"/>').r.a).toBe("x y");
+        expect(parser.parse('<r a="x\ty"/>').r.a).toBe("x y");
+        expect(parser.parse('<r a="x\r\ny"/>').r.a).toBe("x y");
+        expect(parser.parse('<r a="x\ry"/>').r.a).toBe("x y");
+        expect(parser.parse("<r a='x\ny'/>").r.a).toBe("x y");
+        // each literal character becomes one space; whitespace is not collapsed
+        expect(parser.parse('<r a="x\n\ny"/>').r.a).toBe("x  y");
+    });
+
+    it("should keep character references distinct from literal whitespace when normalizeAttributeValues is set (#920)", function () {
+        const parser = new XMLParser({
+            ignoreAttributes: false,
+            attributeNamePrefix: "",
+            normalizeAttributeValues: true,
+            htmlEntities: true
+        });
+
+        expect(parser.parse('<r a="x&#10;y"/>').r.a).toBe("x\ny");
+        expect(parser.parse('<r a="x&#9;y"/>').r.a).toBe("x\ty");
+        expect(parser.parse('<r a="x&#xD;y"/>').r.a).toBe("x\ry");
+        // literal and reference forms in the same value
+        expect(parser.parse('<r a="x\ny&#10;z"/>').r.a).toBe("x y\nz");
+    });
+
+    it("should preserve literal whitespace in attribute values by default (#920)", function () {
+        const parser = new XMLParser({
+            ignoreAttributes: false,
+            attributeNamePrefix: ""
+        });
+
+        expect(parser.parse('<r a="x\ny"/>').r.a).toBe("x\ny");
+        expect(parser.parse('<r a="x\ty"/>').r.a).toBe("x\ty");
+        // \r\n is still collapsed to \n by line-ending normalization (§2.11)
+        expect(parser.parse('<r a="x\r\ny"/>').r.a).toBe("x\ny");
+    });
+
+    it("should not normalize text node values when normalizeAttributeValues is set (#920)", function () {
+        const parser = new XMLParser({
+            ignoreAttributes: false,
+            attributeNamePrefix: "",
+            normalizeAttributeValues: true
+        });
+
+        const result = parser.parse('<r a="x\ny">x\ny</r>');
+        expect(result.r.a).toBe("x y");
+        expect(result.r["#text"]).toBe("x\ny");
+    });
 });

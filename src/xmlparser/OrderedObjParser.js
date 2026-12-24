@@ -227,6 +227,12 @@ function buildAttributesMap(attrStr, jPath, tagName, force = false) {
 
       if (attrName.length && oldVal !== undefined) {
         let val = oldVal;
+        // XML 1.0 §3.3.3 (opt-in): literal tab/LF/CR become spaces before
+        // references are decoded, so &#10; etc. keep their character.
+        // \r\n has already collapsed to \n by §2.11 in parseXml.
+        if (options.normalizeAttributeValues && /[\t\n\r]/.test(val)) {
+          val = val.replace(/[\t\n\r]/g, " ");
+        }
         if (options.trimValues) val = val.trim();
         val = this.replaceEntitiesValue(val, tagName, this.readonlyMatcher);
         processedVals[i] = val;
