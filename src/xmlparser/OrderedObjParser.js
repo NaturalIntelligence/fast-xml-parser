@@ -607,7 +607,10 @@ const parseXml = function (xmlData) {
         }
       }
     } else {
-      textData += xmlData[i];
+      const nextTag = xmlData.indexOf('<', i + 1);
+      if (nextTag === -1) break;
+      textData += xmlData.substring(i, nextTag);
+      i = nextTag - 1;
     }
   }
   return xmlObj.child;
