@@ -30,7 +30,7 @@ describe("XMLParser Entities", function () {
                 "a:c": "test&\nтест<\ntest",
                 "a:el": "<a>&lt;<a/>&lt;b&gt;2</b>]]]]>&amp;a",
                 "c:string": {
-                    "#text": "&#x441;&#x442;&#x440;&#x430;&#x445;&#x43e;&#x432;&#x430;&#x43d;&#x438;&#x44f;    » &#x43e;&#x442; &#x441;&#x443;&#x43c;&#x43c;&#x44b;     &#x435;&#x433;&#x43e; &#x430;&#x43a;&#x442;&#x438;&#x432;&#x43e;&#x432;",
+                    "#text": "страхования    » от суммы     его активов",
                     "@_lang": "ru"
                 }
             }
@@ -431,6 +431,21 @@ describe("XMLParser Entities", function () {
         expect(result).toEqual(expected);
     });
 
+    it("should decode XML numeric character references when processEntities is on by default", function () {
+        // Numeric character references are XML 1.0, not HTML entities (#892).
+        const parser = new XMLParser({
+            attributeNamePrefix: "",
+            ignoreAttributes: false,
+        });
+
+        expect(parser.parse("<r>&lt;&gt;&amp;</r>")).toEqual({ r: "<>&" });
+        expect(parser.parse("<r>&#65;&#x42;</r>")).toEqual({ r: "AB" });
+        expect(parser.parse('<r a="&#65;"/>')).toEqual({ r: { a: "A" } });
+        expect(new XMLParser({ processEntities: false }).parse("<r>&#65;&lt;</r>")).toEqual({
+            r: "&#65;&lt;",
+        });
+    });
+
     it("should skip HTML numeric or hex entities when htmlEntities:true but entity is out of range", function () {
         const xmlData = `<root attr="&#9999999;">&#xFFFFFF;</root>`;
 
@@ -736,20 +751,17 @@ describe("@nodable/entities", function () {
 
         expect(result.root.length).toEqual(0);
     })
-    it("should leave '#x1B' ncr as per XML version 1.1 with default config", function () {
+    it("should keep '#x1B' ncr as per XML version 1.1 with default config", function () {
 
         const xmlData = `<?xml version="1.1" ?><root>&#x1B;&#27;</root>`;
-        const expected = {
-            "root": '&#x1B;&#27;'
-        }
         const options = {
-            //ignoreAttributes: false, //should work without this
             processEntities: true
         };
         const parser = new XMLParser(options);
         let result = parser.parse(xmlData);
-        // console.log(JSON.stringify(result, null, 4));
 
-        expect(result.root.length).toEqual(11);
+        // XML 1.1 allows C1 controls; numeric refs decode to two ESC characters.
+        expect(result.root).toEqual("\u001b\u001b");
+        expect(result.root.length).toEqual(2);
     })
 })
