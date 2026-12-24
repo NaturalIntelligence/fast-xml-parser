@@ -66,6 +66,28 @@ describe("XMLParser ignoreAttributes", function () {
         expect(XMLValidator.validate(xmlData)).toBe(true);
     })
 
+    it('must ignore parsing attributes by array of global RegExp', () => {
+
+        const options = {
+            attributeNamePrefix: "$",
+            ignoreAttributes: [/^ns2:/g],
+            parseAttributeValue: true
+        };
+        const parser = new XMLParser(options);
+        expect(parser.parse(xmlData)).toEqual({
+            tag: {
+                '#text': 'value',
+                '$ns:attr1': 'a1-value',
+                '$ns:attr2': 'a2-value',
+            },
+        })
+
+        //a match in one document must not shift where the next match starts
+        const singleAttr = `<tag ns2:attr3="a3-value">value</tag>`;
+        expect(parser.parse(singleAttr)).toEqual({ tag: 'value' })
+        expect(parser.parse(singleAttr)).toEqual({ tag: 'value' })
+    })
+
     it('must ignore parsing attributes via callback fn', () => {
         const xmlData = `
         <tag
