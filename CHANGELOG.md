@@ -2,6 +2,13 @@
 
 Note: Due to some last quick changes on v4, detail of v4.5.3 & v4.5.4 are not updated here. v4.5.4x is the last tag of v4 in github repository. I'm extremely sorry for the confusion
 
+**5.12.2 / 2026-12-24**
+- deps
+  - "fast-xml-builder": "^1.3.4"
+  - "is-unsafe": "^2.0.4"
+  - "xml-naming": "^0.3.1"
+- devdep: c8
+
 **5.12.1 / 2026-11-13**
 - deps: fast-xml-builder v1.3.2
 - perf: skip quoted attribute values in one step (long SVG path data 4-5x faster) (#919) (By Afonso Ribeiro)
