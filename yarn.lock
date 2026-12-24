@@ -2089,10 +2089,10 @@ is-plain-object@^2.0.4:
   dependencies:
     isobject "^3.0.1"
 
-is-unsafe@^2.0.3:
-  version "2.0.3"
-  resolved "https://registry.npmjs.org/is-unsafe/-/is-unsafe-2.0.3.tgz"
-  integrity sha512-ZBllczCCO267vgdFb6Tq3pv+LhHaCiGMdr+ZsuL+OopruAg7S+3ZDs1vD0RPC0uSrkjzbraxaGjtX1YBxjPeFQ==
+is-unsafe@^2.0.4:
+  version "2.0.4"
+  resolved "https://registry.npmjs.org/is-unsafe/-/is-unsafe-2.0.4.tgz"
+  integrity sha512-H9vAIRrT2wGRwuNu3aj9L7RbsMfNT5tFa0UdnXs+hEedXa6Ai8WiXlqdeRsp6KMrH111S+NwyBlYEwDpSgXhlQ==
 
 isexe@^2.0.0:
   version "2.0.0"
