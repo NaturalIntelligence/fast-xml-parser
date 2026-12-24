@@ -22,33 +22,19 @@ import { isUnsafe, HTML as HTML_CONTEXT, XML as XML_CONTEXT } from "is-unsafe"
 // Helper functions for attribute and namespace handling
 
 /**
- * Extract raw attributes (without prefix) from prefixed attribute map
- * @param {object} prefixedAttrs - Attributes with prefix from buildAttributesMap
- * @param {object} options - Parser options containing attributeNamePrefix
- * @returns {object} Raw attributes for matcher
+ * Pop current node from matcher and restore parent node's raw attributes
+ * @param {Matcher} matcher
+ * @param {Array<object|undefined>} rawAttrsStack
  */
-function extractRawAttributes(prefixedAttrs, options) {
-  if (!prefixedAttrs) return {};
-
-  // Handle attributesGroupName option
-  const attrs = options.attributesGroupName
-    ? prefixedAttrs[options.attributesGroupName]
-    : prefixedAttrs;
-
-  if (!attrs) return {};
-
-  const rawAttrs = {};
-  for (const key in attrs) {
-    // Remove the attribute prefix to get raw name
-    if (key.startsWith(options.attributeNamePrefix)) {
-      const rawName = key.substring(options.attributeNamePrefix.length);
-      rawAttrs[rawName] = attrs[key];
-    } else {
-      // Attribute without prefix (shouldn't normally happen, but be safe)
-      rawAttrs[key] = attrs[key];
+function popMatcher(matcher, rawAttrsStack) {
+  matcher.pop();
+  if (rawAttrsStack.length > 0) {
+    rawAttrsStack.pop();
+    const parentRawAttrs = rawAttrsStack[rawAttrsStack.length - 1];
+    if (parentRawAttrs !== undefined) {
+      matcher.updateCurrent(parentRawAttrs);
     }
   }
-  return rawAttrs;
 }
 
 /**
@@ -114,6 +100,9 @@ export default class OrderedObjParser {
     // Initialize path matcher for path-expression-matcher
     this.matcher = new Matcher();
     this.readonlyMatcher = this.matcher.readOnly();
+    this.rawAttrsStack = [];
+    this.lastRawAttrs = undefined;
+    this.rawAttrsByNode = null;
 
     // Flag to track if current node is a stop node (optimization)
     this.isCurrentNodeStopNode = false;
@@ -207,6 +196,7 @@ function attrValue(match) {
 
 function buildAttributesMap(attrStr, jPath, tagName, force = false) {
   const options = this.options;
+  this.lastRawAttrs = undefined;
   if (force === true || (options.ignoreAttributes !== true && typeof attrStr === 'string')) {
     // attrStr = attrStr.replace(/\r?\n/g, ' ');
     //attrStr = attrStr || attrStr.trim();
@@ -219,26 +209,37 @@ function buildAttributesMap(attrStr, jPath, tagName, force = false) {
     // Reused in both matcher update and second pass
     const processedVals = new Array(len);
     let hasRawAttrs = false;
-    const rawAttrsForMatcher = {};
+    const rawAttrsForMatcher = Object.create(null);
 
     for (let i = 0; i < len; i++) {
       const attrName = this.resolveNameSpace(matches[i][1]);
       const oldVal = attrValue(matches[i]);
 
-      if (attrName.length && oldVal !== undefined) {
-        let val = oldVal;
-        if (options.trimValues) val = val.trim();
-        val = this.replaceEntitiesValue(val, tagName, this.readonlyMatcher);
-        processedVals[i] = val;
+      if (attrName.length) {
+        if (oldVal !== undefined) {
+          let val = oldVal;
+          if (options.trimValues) val = val.trim();
+          val = this.replaceEntitiesValue(val, tagName, this.readonlyMatcher);
+          processedVals[i] = val;
 
-        rawAttrsForMatcher[attrName] = val;
-        hasRawAttrs = true;
+          rawAttrsForMatcher[attrName] = val;
+          hasRawAttrs = true;
+        } else if (options.allowBooleanAttributes) {
+          rawAttrsForMatcher[attrName] = true;
+          hasRawAttrs = true;
+        }
       }
     }
 
     // Update matcher ONCE before second pass, if applicable
-    if (hasRawAttrs && typeof jPath === 'object' && jPath.updateCurrent) {
-      jPath.updateCurrent(rawAttrsForMatcher);
+    if (hasRawAttrs) {
+      this.lastRawAttrs = rawAttrsForMatcher;
+      if (typeof jPath === 'object' && jPath.updateCurrent) {
+        jPath.updateCurrent(rawAttrsForMatcher);
+        if (jPath === this.matcher && this.rawAttrsStack.length > 0) {
+          this.rawAttrsStack[this.rawAttrsStack.length - 1] = rawAttrsForMatcher;
+        }
+      }
     }
 
     // Hoist toString() once — path doesn't change during attribute processing
@@ -305,6 +306,9 @@ const parseXml = function (xmlData) {
 
   // Reset matcher for new document
   this.matcher.reset();
+  this.rawAttrsStack = [];
+  this.lastRawAttrs = undefined;
+  this.rawAttrsByNode = null;
   this.entityDecoder.reset();
 
   // Reset entity expansion counters for this document
@@ -343,11 +347,11 @@ const parseXml = function (xmlData) {
         }
         if (lastTagName && options.unpairedTagsSet.has(lastTagName)) {
           // Pop the unpaired tag
-          this.matcher.pop();
+          popMatcher(this.matcher, this.rawAttrsStack);
           this.tagsNodeStack.pop();
         }
         // Pop the closing tag
-        this.matcher.pop();
+        popMatcher(this.matcher, this.rawAttrsStack);
         this.isCurrentNodeStopNode = false; // Reset flag when closing tag
 
         //a closing tag with no matching opening tag leaves the stack empty
@@ -364,7 +368,11 @@ const parseXml = function (xmlData) {
         if (!tagData) throw new Error("Pi Tag is not closed.");
 
         textData = this.saveTextToParentTag(textData, currentNode, this.readonlyMatcher);
-        const attsMap = this.buildAttributesMap(tagData.tagExp, this.matcher, tagData.tagName, true);
+        const hasPiAttrs = tagData.tagName !== tagData.tagExp && tagData.attrExpPresent;
+        const attsMap = hasPiAttrs
+          ? this.buildAttributesMap(tagData.tagExp, this.readonlyMatcher, tagData.tagName, true)
+          : undefined;
+        const piRawAttrs = hasPiAttrs && options.ignoreAttributes !== true ? this.lastRawAttrs : undefined;
         if (attsMap) {
           const ver = attsMap[this.options.attributeNamePrefix + "version"];
           this.entityDecoder.setXmlVersion(Number(ver) || 1.0);
@@ -377,11 +385,11 @@ const parseXml = function (xmlData) {
           const childNode = new xmlNode(tagData.tagName);
           childNode.add(options.textNodeName, "");
 
-          if (tagData.tagName !== tagData.tagExp && tagData.attrExpPresent && options.ignoreAttributes !== true) {
+          if (hasPiAttrs && options.ignoreAttributes !== true) {
             childNode[":@"] = attsMap
           }
           const startIndex = options.captureMetaData ? getOriginalIndex(i, crlfPositions) : i;
-          this.addChild(currentNode, childNode, this.readonlyMatcher, startIndex);
+          this.addChild(currentNode, childNode, this.readonlyMatcher, startIndex, piRawAttrs);
 
           if (options.captureMetaData) {
             // closeIndex points at '?' of the closing '?>'
@@ -467,7 +475,7 @@ const parseXml = function (xmlData) {
         const lastTag = currentNode;
         if (lastTag && options.unpairedTagsSet.has(lastTag.tagname)) {
           currentNode = this.tagsNodeStack.pop();
-          this.matcher.pop();
+          popMatcher(this.matcher, this.rawAttrsStack);
         }
 
         // Clean up self-closing syntax BEFORE processing attributes
@@ -488,28 +496,27 @@ const parseXml = function (xmlData) {
 
         // Now process attributes with CLEAN tagExp (no trailing /)
         let prefixedAttrs = null;
-        let rawAttrs = {};
-        let namespace = undefined;
-
+        let rawAttrs = undefined;
         // Extract namespace from rawTagName
-        namespace = extractNamespace(rawTagName);
+        const namespace = extractNamespace(rawTagName);
+        const isElementTag = tagName !== xmlObj.tagname;
 
-        // Push tag to matcher FIRST (with empty attrs for now) so callbacks see correct path
-        if (tagName !== xmlObj.tagname) {
-          this.matcher.push(tagName, {}, namespace);
+        // Push tag to matcher FIRST so callbacks see correct path
+        if (isElementTag) {
+          this.matcher.push(tagName, undefined, namespace);
+          this.rawAttrsStack.push(undefined);
         }
 
         // Now build attributes - callbacks will see correct matcher state
         if (tagName !== tagExp && attrExpPresent) {
           // Build attributes (returns prefixed attributes for the tree)
-          // Note: buildAttributesMap now internally updates the matcher with raw attributes
-          prefixedAttrs = this.buildAttributesMap(tagExp, this.matcher, tagName);
-
-          if (prefixedAttrs) {
-            // Extract raw attributes (without prefix) for our use
-            //TODO: seems a performance overhead
-            rawAttrs = extractRawAttributes(prefixedAttrs, options);
-          }
+          // Note: buildAttributesMap internally updates the matcher with raw attributes
+          prefixedAttrs = this.buildAttributesMap(
+            tagExp,
+            isElementTag ? this.matcher : this.readonlyMatcher,
+            tagName
+          );
+          rawAttrs = this.lastRawAttrs;
         }
 
         // Now check if this is a stop node (after attributes are set)
@@ -547,10 +554,10 @@ const parseXml = function (xmlData) {
           // For stop nodes, store raw content as-is without any processing
           childNode.add(options.textNodeName, tagContent);
 
-          this.matcher.pop(); // Pop the stop node tag
+          popMatcher(this.matcher, this.rawAttrsStack); // Pop the stop node tag
           this.isCurrentNodeStopNode = false; // Reset flag
 
-          this.addChild(currentNode, childNode, this.readonlyMatcher, startIndex);
+          this.addChild(currentNode, childNode, this.readonlyMatcher, startIndex, rawAttrs);
 
           if (options.captureMetaData) {
             currentNode.addEndIndex(getOriginalIndex(i + 1, crlfPositions));
@@ -564,12 +571,12 @@ const parseXml = function (xmlData) {
             if (prefixedAttrs) {
               childNode[":@"] = prefixedAttrs;
             }
-            this.addChild(currentNode, childNode, this.readonlyMatcher, startIndex);
+            this.addChild(currentNode, childNode, this.readonlyMatcher, startIndex, rawAttrs);
 
             if (options.captureMetaData) {
               currentNode.addEndIndex(getOriginalIndex(closeIndex + 1, crlfPositions));
             }
-            this.matcher.pop(); // Pop self-closing tag
+            popMatcher(this.matcher, this.rawAttrsStack); // Pop self-closing tag
             this.isCurrentNodeStopNode = false; // Reset flag
           }
           else if (options.unpairedTagsSet.has(tagName)) {//unpaired tag
@@ -577,12 +584,12 @@ const parseXml = function (xmlData) {
             if (prefixedAttrs) {
               childNode[":@"] = prefixedAttrs;
             }
-            this.addChild(currentNode, childNode, this.readonlyMatcher, startIndex);
+            this.addChild(currentNode, childNode, this.readonlyMatcher, startIndex, rawAttrs);
 
             if (options.captureMetaData) {
               currentNode.addEndIndex(getOriginalIndex(result.closeIndex + 1, crlfPositions));
             }
-            this.matcher.pop(); // Pop unpaired tag
+            popMatcher(this.matcher, this.rawAttrsStack); // Pop unpaired tag
             this.isCurrentNodeStopNode = false; // Reset flag
             i = result.closeIndex;
             // Continue to next iteration without changing currentNode
@@ -599,7 +606,7 @@ const parseXml = function (xmlData) {
             if (prefixedAttrs) {
               childNode[":@"] = prefixedAttrs;
             }
-            this.addChild(currentNode, childNode, this.readonlyMatcher, startIndex);
+            this.addChild(currentNode, childNode, this.readonlyMatcher, startIndex, rawAttrs);
             currentNode = childNode;
           }
           textData = "";
@@ -624,7 +631,7 @@ function getOriginalIndex(index, crlfPositions) {
   return index + low;
 }
 
-function addChild(currentNode, childNode, matcher, startIndex) {
+function addChild(currentNode, childNode, matcher, startIndex, rawAttrs) {
   // unset startIndex if not requested
   if (!this.options.captureMetaData) startIndex = undefined;
 
@@ -633,11 +640,17 @@ function addChild(currentNode, childNode, matcher, startIndex) {
   const result = this.options.updateTag(childNode.tagname, jPathOrMatcher, childNode[":@"])
   if (result === false) {
     //do nothing
-  } else if (typeof result === "string") {
-    childNode.tagname = result
-    currentNode.addChild(childNode, startIndex);
   } else {
+    if (typeof result === "string") {
+      childNode.tagname = result;
+    }
     currentNode.addChild(childNode, startIndex);
+    if (!this.options.preserveOrder && rawAttrs !== undefined) {
+      if (!this.rawAttrsByNode) {
+        this.rawAttrsByNode = new WeakMap();
+      }
+      this.rawAttrsByNode.set(currentNode.child[currentNode.child.length - 1], rawAttrs);
+    }
   }
 }
 
