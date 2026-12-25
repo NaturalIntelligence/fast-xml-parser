@@ -403,6 +403,29 @@ describe("should not validate XML documents with multiple root nodes", () => {
             InvalidXml: 'Multiple possible root nodes found.'
         }, 5);
     });
+
+    it('when root nodes are self-closing', () => {
+        validate(`<xml/><xml2/>`, {
+            InvalidXml: 'Multiple possible root nodes found.'
+        });
+    });
+
+    it('when a self-closing root is followed by a closed root', () => {
+        validate(`<xml/><xml2></xml2>`, {
+            InvalidXml: 'Multiple possible root nodes found.'
+        });
+    });
+
+    it('when text follows a self-closing root', () => {
+        validate(`<xml/>trailing text`, {
+            InvalidXml: 'Extra text at the end'
+        });
+    });
+
+    it('while a single self-closing root stays valid', () => {
+        validate(`<xml/>`);
+        validate(`<parent><child/></parent>`);
+    });
 });
 
 describe("should report correct line numbers for unclosed tags", () => {
@@ -473,6 +496,17 @@ describe("XML Validator with options", function () {
             allowBooleanAttributes: true
         });
         expect(result).toBeTrue();
+    });
+
+    it('- self-closing unpaired tags keep the multi-use exemption', () =>{
+        const result = XMLValidator.validate(`<br/><p>x</p>`, {
+            unpairedTags: ["br"]
+        });
+        expect(result).toBeTrue();
+        const result2 = XMLValidator.validate(`<p>x</p><br/>`, {
+            unpairedTags: ["br"]
+        });
+        expect(result2).toBeTrue();
     });
 
 });

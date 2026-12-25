@@ -91,6 +91,15 @@ export function validate(xmlData, options) {
           const isValid = validateAttributeString(attrStr, options);
           if (isValid === true) {
             tagFound = true;
+            //a self-closing tag closes itself: track the root exactly like the
+            //closed-tag path does, so anything after a self-closing root is
+            //rejected the same way. unpaired tags keep their multi-use exemption.
+            if (reachedRoot === true && options.unpairedTags.indexOf(tagName) === -1) {
+              return getErrorObject('InvalidXml', 'Multiple possible root nodes found.', getLineNumberForPosition(xmlData, tagStartPos));
+            }
+            if (tags.length === 0 && options.unpairedTags.indexOf(tagName) === -1) {
+              reachedRoot = true;
+            }
             //continue; //text may presents after self closing tag
           } else {
             //the result from the nested function returns the position of the error within the attribute
