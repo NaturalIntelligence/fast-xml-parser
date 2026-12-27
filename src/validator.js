@@ -91,7 +91,13 @@ export function validate(xmlData, options) {
           const isValid = validateAttributeString(attrStr, options);
           if (isValid === true) {
             tagFound = true;
-            //continue; //text may presents after self closing tag
+            if (tags.length === 0 && options.unpairedTags.indexOf(tagName) === -1) {
+              //a self-closing tag at depth 0 is a complete root element
+              if (reachedRoot === true) {
+                return getErrorObject('InvalidXml', 'Multiple possible root nodes found.', getLineNumberForPosition(xmlData, i));
+              }
+              reachedRoot = true;
+            }
           } else {
             //the result from the nested function returns the position of the error within the attribute
             //in order to get the 'true' error line, we need to calculate the position where the attribute begins (i - attrStr.length) and then add the position within the attribute
