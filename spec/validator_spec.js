@@ -393,6 +393,29 @@ describe("should not validate XML documents with multiple root nodes", () => {
         });
     });
 
+    it('when the first root node is self-closing', () => {
+        validate(`<xml/><xml></xml>`, {
+            InvalidXml: 'Multiple possible root nodes found.'
+        });
+        validate(`<xml/><xml/>`, {
+            InvalidXml: 'Multiple possible root nodes found.'
+        });
+        validate(`<xml></xml><xml/>`, {
+            InvalidXml: 'Multiple possible root nodes found.'
+        });
+    });
+
+    it('when text follows a self-closing root node', () => {
+        validate(`<xml/>extra`, {
+            InvalidXml: 'Extra text at the end'
+        });
+    });
+
+    it('when a single self-closing root node is followed by a comment', () => {
+        validate(`<xml/><!-- ok -->`);
+        validate(`<xml><child/></xml>`);
+    });
+
     it('when root nodes have more nested tags', () => {
         validate(`<test>
         <nested>
