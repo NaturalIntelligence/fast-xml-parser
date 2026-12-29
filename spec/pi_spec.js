@@ -342,4 +342,24 @@ describe("XMLParser PI", function () {
     // console.log(JSON.stringify(result, null, 4));
     expect(result).toEqual(jsObj);
   });
+
+  it("should read the version pseudo-attribute only from the XML declaration", function () {
+    const options = {
+      htmlEntities: true,
+    };
+    const parser = new XMLParser(options);
+
+    //U+001B is a restricted character in XML 1.0, so the reference is dropped
+    expect(parser.parse(`<?xml version="1.0"?><?note version="1.1"?><r>&#27;</r>`)).toEqual({
+      "?xml": "",
+      "?note": "",
+      "r": "",
+    });
+
+    //a declared 1.1 document still keeps it
+    expect(parser.parse(`<?xml version="1.1"?><r>&#27;</r>`)).toEqual({
+      "?xml": "",
+      "r": "\u001b",
+    });
+  });
 });
