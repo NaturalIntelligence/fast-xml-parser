@@ -302,6 +302,7 @@ const parseXml = function (xmlData) {
   const xmlObj = new xmlNode('!xml');
   let currentNode = xmlObj;
   let textData = "";
+  let documentElementFound = false;
 
   // Reset matcher for new document
   this.matcher.reset();
@@ -406,6 +407,7 @@ const parseXml = function (xmlData) {
       } else if (c1 === 33
         && xmlData.charCodeAt(i + 2) === 68) { //'!D'
         if (this.doctypefound) throw new Error("Multiple DOCTYPE declarations found.");
+        if (documentElementFound) throw new Error("DOCTYPE declaration is allowed only before the document element.");
         this.doctypefound = true;
         const result = docTypeReader.readDocType(xmlData, i);
         this.entityDecoder.addInputEntities(result.entities);
@@ -429,6 +431,7 @@ const parseXml = function (xmlData) {
 
         i = closeIndex + 2;
       } else {//Opening tag
+        documentElementFound = true;
         let result = readTagExp(xmlData, i, options.removeNSPrefix);
 
         // Safety check: readTagExp can return undefined

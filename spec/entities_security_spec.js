@@ -547,6 +547,31 @@ describe("XMLParser entity expansion security", function () {
         parser.parse(xmlData);
       }).toThrowError("Multiple DOCTYPE declarations found.");
     });
+
+    it("should throw error when DOCTYPE is declared inside the document element", function () {
+      const xmlData = `<root>&e;<!DOCTYPE root [<!ENTITY e "PWNED">]>&e;</root>`;
+
+      const parser = new XMLParser();
+      expect(() => {
+        parser.parse(xmlData);
+      }).toThrowError("DOCTYPE declaration is allowed only before the document element.");
+    });
+
+    it("should throw error when DOCTYPE is declared after the document element", function () {
+      const xmlData = `<root>a</root><!DOCTYPE root [<!ENTITY e "PWNED">]>`;
+
+      const parser = new XMLParser();
+      expect(() => {
+        parser.parse(xmlData);
+      }).toThrowError("DOCTYPE declaration is allowed only before the document element.");
+    });
+
+    it("should allow DOCTYPE after other prolog markup", function () {
+      const xmlData = `<?xml version="1.0"?><!--prolog comment--><!DOCTYPE root [<!ENTITY e "OK">]><root>&e;</root>`;
+
+      const parser = new XMLParser();
+      expect(parser.parse(xmlData).root).toEqual("OK");
+    });
   });
 
   // =================================================================
