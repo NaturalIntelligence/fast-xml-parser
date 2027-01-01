@@ -365,7 +365,8 @@ const parseXml = function (xmlData) {
 
         textData = this.saveTextToParentTag(textData, currentNode, this.readonlyMatcher);
         const attsMap = this.buildAttributesMap(tagData.tagExp, this.matcher, tagData.tagName, true);
-        if (attsMap) {
+        //only the XML declaration carries the document's version pseudo-attribute
+        if (attsMap && tagData.tagName === "?xml") {
           const ver = attsMap[this.options.attributeNamePrefix + "version"];
           this.entityDecoder.setXmlVersion(Number(ver) || 1.0);
           docTypeReader.setXmlVersion(Number(ver) || 1.0);
