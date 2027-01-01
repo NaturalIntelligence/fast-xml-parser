@@ -4,11 +4,11 @@ export default class DocTypeReader {
     constructor(options, xmlVersion) {
         this.suppressValidationErr = !options;
         this.options = options;
-        this.xmlVersion = xmlVersion || 1.0;
+        this.xmlVersion = normalizeXmlVersion(xmlVersion);
     }
 
-    setXmlVersion(xmlVersion = 1.0) {
-        this.xmlVersion = xmlVersion;
+    setXmlVersion(xmlVersion = '1.0') {
+        this.xmlVersion = normalizeXmlVersion(xmlVersion);
     }
     readDocType(xmlData, i) {
         const entities = Object.create(null);
@@ -122,7 +122,7 @@ export default class DocTypeReader {
         }
         let entityName = xmlData.substring(startIndex, i);
 
-        validateEntityName(entityName, { xmlVersion: this.xmlVersion });
+        validateEntityName(entityName, this.xmlVersion);
 
         // Skip whitespace after entity name
         i = skipWhitespace(xmlData, i);
@@ -165,7 +165,7 @@ export default class DocTypeReader {
         }
         let notationName = xmlData.substring(startIndex, i);
 
-        !this.suppressValidationErr && validateEntityName(notationName, { xmlVersion: this.xmlVersion });
+        !this.suppressValidationErr && validateEntityName(notationName, this.xmlVersion);
 
         // Skip whitespace after notation name
         i = skipWhitespace(xmlData, i);
@@ -292,7 +292,7 @@ export default class DocTypeReader {
         let elementName = xmlData.substring(startIndex, i);
 
         // Validate element name
-        validateEntityName(elementName, { xmlVersion: this.xmlVersion })
+        validateEntityName(elementName, this.xmlVersion)
 
         // Skip whitespace after element name
         i = skipWhitespace(xmlData, i);
@@ -305,7 +305,7 @@ export default class DocTypeReader {
         let attributeName = xmlData.substring(startIndex, i);
 
         // Validate attribute name
-        if (!validateEntityName(attributeName, { xmlVersion: this.xmlVersion })) {
+        if (!validateEntityName(attributeName, this.xmlVersion)) {
             throw new Error(`Invalid attribute name: "${attributeName}"`);
         }
 
@@ -340,7 +340,7 @@ export default class DocTypeReader {
 
                 // Validate notation name
                 notation = notation.trim();
-                if (!validateEntityName(notation, { xmlVersion: this.xmlVersion })) {
+                if (!validateEntityName(notation, this.xmlVersion)) {
                     throw new Error(`Invalid notation name: "${notation}"`);
                 }
 
@@ -416,6 +416,10 @@ function hasSeq(data, seq, i) {
         if (seq[j] !== data[i + j + 1]) return false;
     }
     return true;
+}
+
+function normalizeXmlVersion(xmlVersion) {
+    return xmlVersion === 1.1 || xmlVersion === '1.1' ? '1.1' : '1.0';
 }
 
 function validateEntityName(name, xmlVersion) {
