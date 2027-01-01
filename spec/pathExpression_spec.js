@@ -58,6 +58,34 @@ describe("Path-Expression-Matcher Integration", function () {
       expect(capturedJPaths[0]).toBe('root.users.user');
     });
 
+    it("should name a prefixed tag once in the jPath given to callbacks", function () {
+      const xmlData = `<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><ds:Signature ds:Id="s1"/></soap:Body></soap:Envelope>`;
+
+      const tagJPaths = [];
+      const attrJPaths = [];
+
+      const parser = new XMLParser({
+        ignoreAttributes: (name, jpath) => {
+          attrJPaths.push(jpath);
+          return jpath === "soap:Envelope.soap:Body.ds:Signature" && name === "ds:Id";
+        },
+        updateTag: (tagName, jpath) => {
+          tagJPaths.push(jpath);
+          return tagName;
+        }
+      });
+
+      const result = parser.parse(xmlData);
+
+      expect(tagJPaths).toEqual([
+        "soap:Envelope",
+        "soap:Envelope.soap:Body",
+        "soap:Envelope.soap:Body.ds:Signature"
+      ]);
+      expect(attrJPaths).toContain("soap:Envelope.soap:Body.ds:Signature");
+      expect(result["soap:Envelope"]["soap:Body"]["ds:Signature"]).toBe("");
+    });
+
   });
 
   describe("stopNodes with Expression Objects", function () {
