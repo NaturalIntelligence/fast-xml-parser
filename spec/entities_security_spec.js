@@ -595,4 +595,50 @@ describe("XMLParser entity expansion security", function () {
       expect(result.root).toEqual('A'.repeat(5000));
     });
   });
+
+  // =================================================================
+  // UNSAFE CONTENT FILTERING CONTEXT TESTS
+  // =================================================================
+
+  describe("Unsafe content filtering context", function () {
+    it("should expand valid XML DTD entities with URL query params when htmlEntities is false", function () {
+      const xmlData = `<!DOCTYPE root [
+        <!ENTITY baseUrl "https://example.test/notes?online=true">
+      ]><root url="&baseUrl;">&baseUrl;</root>`;
+
+      const parser = new XMLParser({ ignoreAttributes: false });
+      const result = parser.parse(xmlData);
+
+      expect(result.root["#text"]).toEqual("https://example.test/notes?online=true");
+      expect(result.root["@_url"]).toEqual("https://example.test/notes?online=true");
+    });
+
+    it("should still block XML-unsafe DTD entities when htmlEntities is false", function () {
+      const xmlData = `<!DOCTYPE root [
+        <!ENTITY cdataInject "<![CDATA[injected]]>">
+        <!ENTITY piInject "<?xml-stylesheet type='text/xsl' href='x'?>">
+      ]><root><a>&cdataInject;</a><b>&piInject;</b></root>`;
+
+      const parser = new XMLParser();
+      const result = parser.parse(xmlData);
+
+      expect(result.root.a).toEqual("&cdataInject;");
+      expect(result.root.b).toEqual("&piInject;");
+    });
+
+    it("should still block HTML-unsafe DTD entities when htmlEntities is enabled", function () {
+      const xmlData = `<!DOCTYPE root [
+        <!ENTITY xss "<script>alert(1)</script>">
+        <!ENTITY evt "https://example.test/notes?online=true">
+      ]><root><a>&xss;</a><b>&evt;</b></root>`;
+
+      for (const htmlEntities of [true, { copy: "©" }]) {
+        const parser = new XMLParser({ htmlEntities });
+        const result = parser.parse(xmlData);
+
+        expect(result.root.a).toEqual("&xss;");
+        expect(result.root.b).toEqual("&evt;");
+      }
+    });
+  });
 });
