@@ -752,4 +752,40 @@ describe("@nodable/entities", function () {
 
         expect(result.root.length).toEqual(11);
     })
+
+    it("should validate DOCTYPE entity, element, and notation names using XML 1.1 rules", function () {
+        const parser = new XMLParser();
+
+        // U+0487 (NameChar) and U+10000 (NameStartChar) are valid in XML 1.1, not XML 1.0
+        const xml11 = `<?xml version="1.1"?>
+            <!DOCTYPE root [
+                <!ENTITY a\u0487 "cyrillic">
+                <!ENTITY \u{10000} "supplementary">
+                <!ELEMENT a\u0487 EMPTY>
+                <!NOTATION \u{10000} SYSTEM "urn:example:notation">
+            ]>
+            <root>&a\u0487;-&\u{10000};</root>`;
+
+        expect(parser.parse(xml11)).toEqual({
+            "?xml": "",
+            "root": "cyrillic-supplementary"
+        });
+
+        // Under XML 1.0, the same names must still be rejected
+        expect(() => parser.parse(
+            `<?xml version="1.0"?><!DOCTYPE root [<!ENTITY a\u0487 "cyrillic">]><root/>`
+        )).toThrowError("Invalid entity name a\u0487");
+
+        expect(() => parser.parse(
+            `<?xml version="1.0"?><!DOCTYPE root [<!ENTITY \u{10000} "supplementary">]><root/>`
+        )).toThrowError("Invalid entity name \u{10000}");
+
+        expect(() => parser.parse(
+            `<?xml version="1.0"?><!DOCTYPE root [<!ELEMENT a\u0487 EMPTY>]><root/>`
+        )).toThrowError('Invalid element name: "a\u0487"');
+
+        expect(() => parser.parse(
+            `<?xml version="1.0"?><!DOCTYPE root [<!NOTATION \u{10000} SYSTEM "urn:example:notation">]><root/>`
+        )).toThrowError("Invalid entity name \u{10000}");
+    })
 })
