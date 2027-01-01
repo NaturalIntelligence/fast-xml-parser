@@ -520,6 +520,9 @@ const parseXml = function (xmlData) {
 
         const startIndex = options.captureMetaData ? getOriginalIndex(i, crlfPositions) : i;
         if (this.isCurrentNodeStopNode) {
+          if (this.tagsNodeStack.length >= options.maxNestedTags) {
+            throw new Error("Maximum nested tags exceeded");
+          }
           let tagContent = "";
 
           // For self-closing tags, content is empty
@@ -559,6 +562,9 @@ const parseXml = function (xmlData) {
         } else {
           //selfClosing tag
           if (isSelfClosing) {
+            if (this.tagsNodeStack.length >= options.maxNestedTags) {
+              throw new Error("Maximum nested tags exceeded");
+            }
             ({ tagName, tagExp } = transformTagName(options.transformTagName, tagName, tagExp, options));
 
             const childNode = new xmlNode(tagName);
@@ -574,6 +580,9 @@ const parseXml = function (xmlData) {
             this.isCurrentNodeStopNode = false; // Reset flag
           }
           else if (options.unpairedTagsSet.has(tagName)) {//unpaired tag
+            if (this.tagsNodeStack.length >= options.maxNestedTags) {
+              throw new Error("Maximum nested tags exceeded");
+            }
             const childNode = new xmlNode(tagName);
             if (prefixedAttrs) {
               childNode[":@"] = prefixedAttrs;
@@ -592,7 +601,7 @@ const parseXml = function (xmlData) {
           //opening tag
           else {
             const childNode = new xmlNode(tagName);
-            if (this.tagsNodeStack.length > options.maxNestedTags) {
+            if (this.tagsNodeStack.length >= options.maxNestedTags) {
               throw new Error("Maximum nested tags exceeded");
             }
             this.tagsNodeStack.push(currentNode);

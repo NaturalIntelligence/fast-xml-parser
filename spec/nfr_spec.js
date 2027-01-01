@@ -22,6 +22,18 @@ describe("XMLParser NFR", function () {
     parser.parse(xmlData);
   });
 
+  it("should throw error when nesting depth equals maxNestedTags + 1", function () {
+    const parser = new XMLParser({ maxNestedTags: 2 });
+    expect(() => parser.parse('<a><b><c>x</c></b></a>')).toThrowError("Maximum nested tags exceeded");
+    parser.parse('<a><b>x</b></a>');
+  });
+
+  it("should count self-closing and unpaired tags towards maxNestedTags", function () {
+    expect(() => new XMLParser({ maxNestedTags: 1 }).parse('<a><b/></a>')).toThrowError("Maximum nested tags exceeded");
+    expect(() => new XMLParser({ maxNestedTags: 1, unpairedTags: ['br'] }).parse('<a><br></a>')).toThrowError("Maximum nested tags exceeded");
+    new XMLParser({ maxNestedTags: 2 }).parse('<a><b/></a>');
+  });
+
   it("should throw error for tag name with reserved name", function () {
     const xmlData = `
         <root>
