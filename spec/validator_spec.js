@@ -403,6 +403,44 @@ describe("should not validate XML documents with multiple root nodes", () => {
             InvalidXml: 'Multiple possible root nodes found.'
         }, 5);
     });
+
+    it('when a self-closing root is followed by another element', () => {
+        validate('<a/><b></b>', {
+            InvalidXml: 'Multiple possible root nodes found.'
+        });
+    });
+
+    it('when a self-closing root is followed by a self-closing element', () => {
+        validate('<a/><b/>', {
+            InvalidXml: 'Multiple possible root nodes found.'
+        });
+    });
+
+    it('when a closed root is followed by a self-closing element', () => {
+        validate('<a></a><b/>', {
+            InvalidXml: 'Multiple possible root nodes found.'
+        });
+    });
+
+    it('when a self-closing root is followed by trailing text', () => {
+        validate('<a/>trailing', {
+            InvalidXml: 'Extra text at the end'
+        }, 1, 5);
+    });
+
+    it('when a self-closing root with attributes is followed by trailing text', () => {
+        validate('<a attr="1"/>trailing', {
+            InvalidXml: 'Extra text at the end'
+        }, 1, 14);
+    });
+
+    it('still accepts valid self-closing root with trailing whitespace, comments, or PIs', () => {
+        expect(XMLValidator.validate('<a/>')).toBeTrue();
+        expect(XMLValidator.validate('<a/>   \n\t')).toBeTrue();
+        expect(XMLValidator.validate('<a/><!-- comment -->')).toBeTrue();
+        expect(XMLValidator.validate('<a/><?pi target?>')).toBeTrue();
+        expect(XMLValidator.validate('<root><a/><b/></root>')).toBeTrue();
+    });
 });
 
 describe("should report correct line numbers for unclosed tags", () => {
