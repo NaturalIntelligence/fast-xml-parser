@@ -280,4 +280,118 @@ describe("XMLParser Data", function () {
         // console.log(JSON.stringify(result,null,4));
         expect(result).toEqual(expected);
     });
+
+    it("should parse long text content with entities, CRLF, unicode and preserve metadata offsets", function () {
+        const XML_METADATA = XMLParser.getMetaDataSymbol();
+        const chunk = "Alpha &amp; beta &lt;gamma&gt; &quot;delta&quot; &apos;epsilon&apos; 😀\r\n";
+        const rawText = chunk.repeat(500);
+        const decodedText = "Alpha & beta <gamma> \"delta\" 'epsilon' 😀\n".repeat(500);
+        const rawEl = `<p lang="en">${rawText}</p>`;
+        const xmlData = `<root>\r\n${rawEl}\r\n</root>`;
+
+        const parser = new XMLParser({
+            ignoreAttributes: false,
+            trimValues: false,
+            captureMetaData: true,
+        });
+        const result = parser.parse(xmlData);
+        const meta = result.root.p[XML_METADATA];
+
+        expect(result.root.p["@_lang"]).toBe("en");
+        expect(result.root.p["#text"]).toBe(decodedText);
+        expect(xmlData.slice(meta.startIndex, meta.endIndex)).toBe(rawEl);
+
+        const orderedParser = new XMLParser({
+            preserveOrder: true,
+            ignoreAttributes: false,
+            trimValues: false,
+            captureMetaData: true,
+        });
+        const ordered = orderedParser.parse(xmlData);
+        const pNode = ordered[0].root[1];
+        const pMeta = pNode[XML_METADATA];
+
+        expect(pNode.p).toEqual([{ "#text": decodedText }]);
+        expect(xmlData.slice(pMeta.startIndex, pMeta.endIndex)).toBe(rawEl);
+    });
+
+    it("should handle text split by comments, CDATA and processing instructions", function () {
+        const withComments = `<a>one<!--mid-->two<!--end-->three</a>`;
+        expect(new XMLParser().parse(withComments)).toEqual({ a: "onetwothree" });
+        expect(new XMLParser({ commentPropName: "#comment", preserveOrder: true }).parse(withComments)).toEqual([
+            {
+                a: [
+                    { "#text": "one" },
+                    { "#comment": [{ "#text": "mid" }] },
+                    { "#text": "two" },
+                    { "#comment": [{ "#text": "end" }] },
+                    { "#text": "three" },
+                ]
+            }
+        ]);
+
+        const mixed = `<root>pre<![CDATA[<raw>]]>mid<?pi ok?>post</root>`;
+        expect(new XMLParser({ preserveOrder: true }).parse(mixed)).toEqual([
+            {
+                root: [
+                    { "#text": "pre" },
+                    { "#text": "<raw>" },
+                    { "#text": "mid" },
+                    { "?pi": [{ "#text": "" }] },
+                    { "#text": "post" },
+                ]
+            }
+        ]);
+    });
+
+    it("should ignore trailing text without a following tag, leading text and text-only input", function () {
+        const parser = new XMLParser();
+        const orderedParser = new XMLParser({ preserveOrder: true });
+
+        const trailing = `<root>val</root>trailing text without tag`;
+        expect(parser.parse(trailing)).toEqual({ root: "val" });
+        expect(orderedParser.parse(trailing)).toEqual([{ root: [{ "#text": "val" }] }]);
+
+        const leading = `leading text<root>ok</root>`;
+        expect(parser.parse(leading)).toEqual({ root: "ok" });
+        expect(orderedParser.parse(leading)).toEqual([{ root: [{ "#text": "ok" }] }]);
+
+        const textOnly = `plain text without any tags`;
+        expect(parser.parse(textOnly)).toEqual({});
+        expect(orderedParser.parse(textOnly)).toEqual([]);
+
+        expect(parser.parse("")).toEqual({});
+        expect(orderedParser.parse("")).toEqual([]);
+    });
+
+    it("should preserve whitespace and single-character text nodes when trimValues is false", function () {
+        const xmlData = `<root>  one\r\n  two  <x>a</x><y> </y><z/></root>`;
+        const parser = new XMLParser({
+            trimValues: false,
+            alwaysCreateTextNode: true,
+        });
+        expect(parser.parse(xmlData)).toEqual({
+            root: {
+                "#text": "  one\n  two  ",
+                x: { "#text": "a" },
+                y: { "#text": " " },
+                z: { "#text": "" },
+            }
+        });
+
+        const orderedParser = new XMLParser({
+            trimValues: false,
+            preserveOrder: true,
+        });
+        expect(orderedParser.parse(xmlData)).toEqual([
+            {
+                root: [
+                    { "#text": "  one\n  two  " },
+                    { x: [{ "#text": "a" }] },
+                    { y: [{ "#text": " " }] },
+                    { z: [] },
+                ]
+            }
+        ]);
+    });
 });
